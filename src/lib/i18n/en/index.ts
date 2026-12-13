@@ -244,12 +244,12 @@ export const en = {
 			"Time for development, audits and releases",
 			"Keeping every project free and open source",
 		],
-		patreon: {
-			label: "patreon",
-			description: "Monthly backing — tiers and perks.",
-			url: "https://patreon.com/Glyndor",
+		sponsors: {
+			label: "sponsors",
+			description: "Monthly or one-time backing through GitHub Sponsors.",
+			url: "https://github.com/sponsors/Jaro-c",
 		},
-		cta: "Back us on Patreon",
+		cta: "Sponsor on GitHub",
 		thanks: "Every contribution counts. Thank you.",
 	},
 	footer: {

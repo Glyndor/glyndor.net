@@ -245,12 +245,12 @@ export const es: Dictionary = {
 			"Tiempo para desarrollo, auditorías y publicaciones",
 			"Mantener cada proyecto libre y de código abierto",
 		],
-		patreon: {
-			label: "patreon",
-			description: "Apoyo mensual — niveles y beneficios.",
-			url: "https://patreon.com/Glyndor",
+		sponsors: {
+			label: "sponsors",
+			description: "Apoyo mensual o por una sola vez con GitHub Sponsors.",
+			url: "https://github.com/sponsors/Jaro-c",
 		},
-		cta: "Apóyanos en Patreon",
+		cta: "Patrocinar en GitHub",
 		thanks: "Cada aporte cuenta. Gracias.",
 	},
 	footer: {
