@@ -42,9 +42,9 @@ function isActive(path: string): boolean {
 				loading="eager"
 				class="size-5"
 			/>
-			<span class="font-semibold tracking-tight">{t.site.name}</span>
+			<span class="sr-only font-semibold tracking-tight md:not-sr-only">{t.site.name}</span>
 		</a>
-		<span class="hidden items-center pl-2 text-accent sm:flex">:~$</span>
+		<span class="hidden items-center pl-2 text-accent md:flex">:~$</span>
 
 		<!-- windows -->
 		<nav class="ml-3 flex items-stretch gap-x-1">
@@ -63,7 +63,7 @@ function isActive(path: string): boolean {
 							)}
 						>
 							<span class="text-muted-foreground/80">{index}:</span>
-							<span class="sr-only sm:not-sr-only sm:ml-1 sm:lowercase">{link.label}</span>
+							<span class="sr-only md:not-sr-only md:ml-1 md:lowercase">{link.label}</span>
 							{active && <span class="ml-1 text-accent">*</span>}
 						</a>
 					);
