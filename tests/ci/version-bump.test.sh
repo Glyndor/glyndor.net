@@ -65,7 +65,7 @@ answer GET repos/Glyndor/epistle/releases/latest '{"tag_name":"v0.3.5"}'
 put "$CASE/expected" $'{\n\t"Glyndor/podup": "v3.4.1",\n\t"Glyndor/epistle": "v0.3.5"\n}'
 run_script sync GITHUB_OUTPUT="$CASE/out"
 expect s3-warns-and-goes-on 0 "::warning::Glyndor/podup: no latest release could be read"
-check s3-error-annotation out_has "::error::Glyndor/podup: no latest release could be read; its version stays as it is"
+check s3-no-error-annotation absent "::error::"
 check s3-other-updated out_has "Glyndor/epistle: v0.3.4 -> v0.3.5"
 check s3-bytes same_bytes "$CASE/src/data/versions.json" "$CASE/expected"
 
@@ -146,6 +146,51 @@ put "$CASE/.github/workflows/version-bump.yml" "$V_OLD"
 run_script sync FILE=.github/workflows/version-bump.yml
 expect s11-foreign-file 1 "::error::FILE is not the version file"
 check s11-no-call no_log
+
+# S12: a project with no published release (HTTP 404 on the latest release): one plain line, its
+# version stays as it is, no warning and no error annotation; the other project is updated
+new_case s12-no-release
+seed "$V_TWO"
+marker GET repos/Glyndor/podup/releases/latest notfound
+answer GET repos/Glyndor/epistle/releases/latest '{"tag_name":"v0.3.5"}'
+put "$CASE/expected" $'{\n\t"Glyndor/podup": "v3.4.1",\n\t"Glyndor/epistle": "v0.3.5"\n}'
+run_script sync GITHUB_OUTPUT="$CASE/out"
+expect s12-no-release 0 "Glyndor/podup: has no published release; its version stays as it is"
+check s12-no-warning absent "::warning::"
+check s12-no-error absent "::error::"
+check s12-bytes same_bytes "$CASE/src/data/versions.json" "$CASE/expected"
+
+# S13: a read that fails for another reason (HTTP 500): the warning stays, the run is green, the
+# other project is updated, and no error annotation is written
+new_case s13-read-fails
+seed "$V_TWO"
+marker GET repos/Glyndor/podup/releases/latest fail
+answer GET repos/Glyndor/epistle/releases/latest '{"tag_name":"v0.3.5"}'
+run_script sync GITHUB_OUTPUT="$CASE/out"
+expect s13-read-fails 0 "::warning::Glyndor/podup: no latest release could be read"
+check s13-no-error absent "::error::"
+check s13-other-updated out_has "Glyndor/epistle: v0.3.4 -> v0.3.5"
+
+# S14: the read answers, but the body holds no tag: a warning, the run is green
+new_case s14-body-unexpected
+seed "$V_TWO"
+answer GET repos/Glyndor/podup/releases/latest '{"tag_name":null}'
+answer GET repos/Glyndor/epistle/releases/latest '{"tag_name":"v0.3.4"}'
+run_script sync GITHUB_OUTPUT="$CASE/out"
+expect s14-body-unexpected 0 "::warning::Glyndor/podup: no latest release could be read"
+check s14-no-error absent "::error::"
+
+# S15: no project has a published release: every one is a plain line, the run is green, and
+# nothing changes
+new_case s15-no-releases
+seed "$V_TWO"
+marker GET repos/Glyndor/podup/releases/latest notfound
+marker GET repos/Glyndor/epistle/releases/latest notfound
+run_script sync GITHUB_OUTPUT="$CASE/out"
+expect s15-no-releases 0 "Glyndor/epistle: has no published release; its version stays as it is"
+check s15-no-warning absent "::warning::"
+check s15-no-error absent "::error::"
+check s15-changed-0 line_in "$CASE/out" changed=0
 
 # ---- propose ----------------------------------------------------------------
 
@@ -346,7 +391,8 @@ check d5-state-read-once log_has "$RP/pulls/7"
 update_case d6-already-off "$V_OLD" true
 compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
 answer POST graphql-disable '{"errors":[{"message":"Auto merge is not enabled on this pull request"}]}'
-answer GET "$RP/pulls/7" '{"auto_merge":null}'
+answer GET "$RP/pulls/7" '{"auto_merge":{"enabled_by":{"id":1}}}'
+then_answer GET "$RP/pulls/7" '{"auto_merge":null}'
 run_script propose
 expect d6-already-off 1 "::error::#7 holds a commit this job did not make"
 check d6-plain-line out_has "#7: its auto-merge is already off"
@@ -410,6 +456,15 @@ compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
 run_script propose
 expect p12-new-refused 1 "::error::#7 holds a commit this job did not make"
 check p12-writes-before-the-refusal seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
+
+# C2: the listing says the auto-merge is off, but it is on: an update that refuses reads it again
+# and withdraws it
+update_case c2-listed-off-really-on "$V_OLD" false
+answer GET "$RP/pulls/7" '{"auto_merge":{"enabled_by":{"id":1}}}'
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect c2-listed-off-really-on 1 "::error::#7 holds a commit this job did not make"
+check c2-disabled seq_is disable
 
 # P24: the base is the job's own branch: any other is refused before any call
 refuse_case p24-base-main BASE=main
