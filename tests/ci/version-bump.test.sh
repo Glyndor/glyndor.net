@@ -5,24 +5,13 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-SCRIPT="$ROOT/scripts/ci/version-bump.sh"
+SCRIPT="${SCRIPT:-$ROOT/scripts/ci/version-bump.sh}"
 WF="$ROOT/.github/workflows/version-bump.yml"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/version-bump.XXXXXX")"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 passed=0
 failed=0
-TOKEN="tok-9f3e"
-RP="repos/Glyndor/glyndor.net"
-BASE_SHA="1111111111111111111111111111111111111111"
-BR_OLD_SHA="4444444444444444444444444444444444444444"
-BR_SHA="5555555555555555555555555555555555555555"
-OID="3333333333333333333333333333333333333333"
-V_OLD=$'{\n\t"Glyndor/podup": "v3.4.1"\n}'
-V_NEW=$'{\n\t"Glyndor/podup": "v3.4.2"\n}'
-V_TWO=$'{\n\t"Glyndor/podup": "v3.4.1",\n\t"Glyndor/epistle": "v0.3.4"\n}'
-V_BRANCH=$'{\n\t"Glyndor/podup": "v3.4.0"\n}'
-
 pass() {
 	passed=$((passed + 1))
 	echo "ok    $1"
@@ -40,265 +29,9 @@ finish() {
 	fi
 }
 
-# The stand-in gh: first on PATH, logs every call (arguments, and stdin as one
-# base64 line when --input is used), answers from the case's answer files, and
-# exits 1 for a route with no answer or with a .fail marker. A .sleep marker
-# replaces the stand-in by sleep, so the timeout of the script ends it.
-mkdir -p "$WORK/bin"
-cat >"$WORK/bin/gh" <<'STUB'
-#!/usr/bin/env bash
-set -u
-dir="$GH_STUB_DIR"
-method=GET
-route=""
-jqf=""
-input=0
-args=("$@")
-i=0
-while [ "$i" -lt "${#args[@]}" ]; do
-	a="${args[$i]}"
-	case "$a" in
-	-X) i=$((i + 1)); method="${args[$i]}" ;;
-	--jq) i=$((i + 1)); jqf="${args[$i]}" ;;
-	--input) i=$((i + 1)); input=1 ;;
-	-f | -F) i=$((i + 1)) ;;
-	-*) ;;
-	*) if [ -z "$route" ] && [ "$i" -gt 0 ]; then route="$a"; fi ;;
-	esac
-	i=$((i + 1))
-done
-if [ "$input" -eq 1 ]; then
-	method=POST
-fi
-{
-	printf 'CALL'
-	printf '\t%s' "$@"
-	printf '\n'
-} >>"$dir/log"
-if [ "$input" -eq 1 ]; then
-	printf 'IN\t%s\n' "$(cat | base64 -w0)" >>"$dir/log"
-fi
-key="$(printf '%s %s' "$method" "$route" | tr -c 'A-Za-z0-9' '_')"
-ans="$dir/answers/$key"
-if [ -e "$ans.sleep" ]; then
-	exec sleep 5
-fi
-if [ -e "$ans.fail" ] || [ ! -e "$ans" ]; then
-	printf 'stand-in: no answer for %s\n' "$key" >&2
-	exit 1
-fi
-if [ -n "$jqf" ]; then
-	jq -r "$jqf" "$ans"
-else
-	cat "$ans"
-fi
-STUB
-chmod +x "$WORK/bin/gh"
-
-# route_key METHOD ROUTE: the answer file name of a call, as the stand-in computes it
-route_key() {
-	printf '%s %s' "$1" "$2" | tr -c 'A-Za-z0-9' '_'
-}
-
-# new_case NAME: a fresh directory for one case, with the version file's folder
-new_case() {
-	CASE="$WORK/$1"
-	mkdir -p "$CASE/answers" "$CASE/src/data"
-}
-
-# put PATH TEXT: writes TEXT and a final newline to PATH
-put() {
-	printf '%s\n' "$2" >"$1"
-}
-
-# seed TEXT: the version file of the case, and a copy of it as it was
-seed() {
-	put "$CASE/src/data/versions.json" "$1"
-	cp -- "$CASE/src/data/versions.json" "$CASE/before"
-}
-
-# answer METHOD ROUTE TEXT: the stand-in answers that call with TEXT
-answer() {
-	printf '%s' "$3" >"$CASE/answers/$(route_key "$1" "$2")"
-}
-
-# marker METHOD ROUTE KIND: the call fails (fail) or sleeps (sleep)
-marker() {
-	: >"$CASE/answers/$(route_key "$1" "$2").$3"
-}
-
-# content_json FILE: a contents API answer holding FILE
-content_json() {
-	jq -cn --arg c "$(base64 -w0 <"$1")" '{content: $c}'
-}
-
-# run_script CMD [VAR=VALUE...]: runs the script in the case, clean environment
-run_script() {
-	local cmd="$1"
-	shift
-	RC=0
-	OUT="$(cd "$CASE" && env -i PATH="$WORK/bin:$PATH" GH_STUB_DIR="$CASE" GH_TOKEN="$TOKEN" \
-		FILE=src/data/versions.json REPO=Glyndor/glyndor.net "$@" bash "$SCRIPT" "$cmd" 2>&1)" || RC=$?
-}
-
-# expect NAME WANT_RC NEEDLE: the run exited WANT_RC and printed NEEDLE, never the token
-expect() {
-	if [ "$RC" -ne "$2" ]; then
-		fail "$1" "exit $RC, expected $2; output: $OUT"
-	elif [[ "$OUT" != *"$3"* ]]; then
-		fail "$1" "output lacks '$3'; output: $OUT"
-	elif [[ "$OUT" == *"$TOKEN"* ]]; then
-		fail "$1" "output holds the token"
-	else
-		pass "$1"
-	fi
-}
-
-# check NAME COMMAND...: passes when COMMAND returns 0
-check() {
-	local name="$1"
-	shift
-	if "$@"; then
-		pass "$name"
-	else
-		fail "$name" "not true: $*"
-	fi
-}
-
-same_bytes() {
-	cmp -s -- "$1" "$2"
-}
-
-line_in() {
-	grep -qxF -- "$2" "$1"
-}
-
-out_has() {
-	[[ "$OUT" == *"$1"* ]]
-}
-
-absent() {
-	! out_has "$1"
-}
-
-last_line_is() {
-	[ "${OUT##*$'\n'}" = "$1" ]
-}
-
-no_log() {
-	[ ! -s "$CASE/log" ]
-}
-
-# lines ARGS...: the arguments, one per line
-lines() {
-	printf '%s\n' "$@"
-}
-
-# writes: the write calls (method and route) and the GraphQL calls of the case, in order
-writes() {
-	[ -e "$CASE/log" ] || return 0
-	awk -F'\t' '$1 == "CALL" { for (i = 2; i <= NF; i++) { if ($i == "-X") { print $(i + 1), $(i + 2); break } if ($i == "graphql") { print "graphql"; break } } }' "$CASE/log"
-}
-
-seq_is() {
-	[ "$(writes)" = "$1" ]
-}
-
-no_writes() {
-	[ -z "$(writes)" ]
-}
-
-no_graphql() {
-	! grep -qF -- "$(printf 'CALL\tgraphql')" "$CASE/log" 2>/dev/null
-}
-
-log_has() {
-	[ -e "$CASE/log" ] && grep -qF -- "$1" "$CASE/log"
-}
-
-# commit_body: the decoded GraphQL request of the case, in body.json
-commit_body() {
-	[ -e "$CASE/log" ] || return 0
-	awk -F'\t' '$1 == "IN" { print $2 }' "$CASE/log" | base64 -d >"$CASE/body.json" 2>/dev/null || true
-}
-
-# field_is PATH VALUE: the request body holds VALUE at the jq PATH
-field_is() {
-	[ "$(jq -r "$1" "$CASE/body.json")" = "$2" ]
-}
-
-# contents_match: the base64 contents of the commit decode to the version file
-contents_match() {
-	jq -r '.variables.input.fileChanges.additions[0].contents' "$CASE/body.json" >"$CASE/contents.b64"
-	base64 -d <"$CASE/contents.b64" >"$CASE/decoded"
-	cmp -s -- "$CASE/decoded" "$CASE/src/data/versions.json"
-}
-
-# propose_case NAME BASE_TEXT FILE_TEXT: base copy BASE_TEXT, the tree holds FILE_TEXT,
-# no open proposal and no branch
-propose_case() {
-	new_case "$1"
-	put "$CASE/src/data/versions.json" "$3"
-	put "$CASE/base" "$2"
-	answer GET "$RP/git/ref/heads/develop" "{\"object\":{\"sha\":\"$BASE_SHA\"}}"
-	answer GET "$RP/contents/src/data/versions.json?ref=$BASE_SHA" "$(content_json "$CASE/base")"
-	answer GET "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump" '[]'
-	answer GET 'users/glyndor-net-bot%5Bbot%5D' '{"id":373168152}'
-	answer POST graphql "{\"data\":{\"createCommitOnBranch\":{\"commit\":{\"oid\":\"$OID\"}}}}"
-	answer POST "$RP/git/refs" '{}'
-	answer DELETE "$RP/git/refs/heads/chore/version-bump" ''
-	answer POST "$RP/pulls" '{"number":7}'
-	answer POST "$RP/issues/7/labels" '[]'
-}
-
-# open_proposal TEXT: an open proposal #7 whose branch holds TEXT
-open_proposal() {
-	answer GET "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump" '[{"number":7}]'
-	answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_SHA\"}}"
-	put "$CASE/branch" "$1"
-	answer GET "$RP/contents/src/data/versions.json?ref=$BR_SHA" "$(content_json "$CASE/branch")"
-}
-
-# refuse_case NAME VAR=VALUE...: a propose run that must stop before any call
-refuse_case() {
-	local name="$1"
-	shift
-	propose_case "$name" "$V_OLD" "$V_NEW"
-	run_script propose "$@"
-	expect "$name" 1 "::error::"
-	check "$name-no-call" no_log
-}
-
-# step KEY: the lines of the workflow step whose first line holds KEY
-step() {
-	awk -v k="$1" '/^      - / { f = (index($0, k) > 0) } f' "$WF"
-}
-
-# has BLOCK NEEDLE: BLOCK holds NEEDLE
-has() {
-	[[ "$1" == *"$2"* ]]
-}
-
-# top_block KEY: the lines under the top-level KEY of the workflow
-top_block() {
-	awk -v k="$1" '$0 ~ ("^" k ":") { f = 1; next } /^[^ #]/ { f = 0 } f && NF' "$WF"
-}
-
-# no_expr_in_run: no run: line of the workflow holds a ${{ expression, and the
-# propose command is among them (so the check is not empty)
-no_expr_in_run() {
-	local runs=""
-	runs="$(grep -F 'run:' "$WF" || true)"
-	# shellcheck disable=SC2016 # the expression is GitHub's, matched as text
-	has "$runs" 'version-bump.sh propose' && ! has "$runs" '${{'
-}
-
-# app_perms: the permission- lines of the app step
-app_perms() {
-	local block=""
-	block="$(step '- name: Mint a token')"
-	grep -oE 'permission-[a-z-]+: [a-z]+' <<<"$block" || true
-}
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/version-bump-fixtures.sh
+source "$HERE/lib/version-bump-fixtures.sh"
 
 # ---- sync -------------------------------------------------------------------
 
@@ -332,6 +65,7 @@ answer GET repos/Glyndor/epistle/releases/latest '{"tag_name":"v0.3.5"}'
 put "$CASE/expected" $'{\n\t"Glyndor/podup": "v3.4.1",\n\t"Glyndor/epistle": "v0.3.5"\n}'
 run_script sync GITHUB_OUTPUT="$CASE/out"
 expect s3-warns-and-goes-on 0 "::warning::Glyndor/podup: no latest release could be read"
+check s3-error-annotation out_has "::error::Glyndor/podup: no latest release could be read; its version stays as it is"
 check s3-other-updated out_has "Glyndor/epistle: v0.3.4 -> v0.3.5"
 check s3-bytes same_bytes "$CASE/src/data/versions.json" "$CASE/expected"
 
@@ -369,9 +103,9 @@ check s6-plus-accepted out_has "Glyndor/epistle: v0.0.1 -> 6.2.1+r8"
 check s6-bytes same_bytes "$CASE/src/data/versions.json" "$CASE/expected"
 
 # S7: a file that is not a map of Glyndor repositories to tags stops before any call
-s7_names=(array number other-owner dot-dot)
-s7_files=('[]' '{"Glyndor/podup": 3}' '{"Other/repo": "v1"}' '{"Glyndor/../x": "v1"}')
-for i in 0 1 2 3; do
+s7_names=(array number other-owner dot-dot parent-dot dot-only)
+s7_files=('[]' '{"Glyndor/podup": 3}' '{"Other/repo": "v1"}' '{"Glyndor/../x": "v1"}' '{"Glyndor/..": "v1"}' '{"Glyndor/.": "v1"}')
+for i in 0 1 2 3 4 5; do
 	new_case "s7-${s7_names[$i]}"
 	seed "${s7_files[$i]}"
 	run_script sync GITHUB_OUTPUT="$CASE/out"
@@ -421,12 +155,60 @@ check p2-contents-decode contents_match
 check p2-headline field_is '.variables.input.message.headline' 'chore: bump project versions'
 check p2-signoff field_is '.variables.input.message.body' 'Signed-off-by: glyndor-net-bot[bot] <373168152+glyndor-net-bot[bot]@users.noreply.github.com>'
 
-# P3: no proposal but the branch exists: it is deleted before it is created
+# P3: no proposal, a stale branch whose head is the job's own verified commit: deleted, recreated
 propose_case p3-branch-exists "$V_OLD" "$V_NEW"
 answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
+commit_answer "$BR_OLD_SHA" 373168152 true
 run_script propose
 expect p3-recreated 0 "opened #7"
 check p3-delete-before-create seq_is "$(lines "DELETE $RP/git/refs/heads/chore/version-bump" "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
+
+# P3b: the stale branch's head equals base_sha: deleted without reading the commit
+propose_case p3b-head-is-base "$V_OLD" "$V_NEW"
+answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BASE_SHA\"}}"
+run_script propose
+expect p3b-deleted-at-base 0 "opened #7"
+check p3b-no-commit-read no_route "commits/"
+check p3b-delete-before-create seq_is "$(lines "DELETE $RP/git/refs/heads/chore/version-bump" "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
+
+# P16: a stale branch whose commit the bot's id made but GitHub does not verify: refused, nothing written
+propose_case p16-unverified "$V_OLD" "$V_NEW"
+answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
+commit_answer "$BR_OLD_SHA" 373168152 false
+run_script propose
+expect p16-unverified 1 "::error::the branch chore/version-bump holds a commit this job did not make; it is left alone"
+check p16-no-write no_writes
+
+# P17: a stale branch whose commit another id made, though verified: refused, nothing written
+propose_case p17-other-author "$V_OLD" "$V_NEW"
+answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
+commit_answer "$BR_OLD_SHA" 999 true
+run_script propose
+expect p17-other-author 1 "::error::the branch chore/version-bump holds a commit this job did not make; it is left alone"
+check p17-no-write no_writes
+
+# P18: the commit read fails: one error line, nothing written
+propose_case p18-commit-read-fails "$V_OLD" "$V_NEW"
+answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
+marker GET "$RP/commits/$BR_OLD_SHA" fail
+run_script propose
+expect p18-commit-read-fails 1 "::error::reading the commit on chore/version-bump failed"
+check p18-no-write no_writes
+
+# P18b: the bot's id read fails while checking the stale branch: nothing written
+propose_case p18b-id-read-fails "$V_OLD" "$V_NEW"
+answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
+marker GET 'users/glyndor-net-bot%5Bbot%5D' fail
+run_script propose
+expect p18b-id-read-fails 1 "::error::reading the bot's identity failed"
+check p18b-no-write no_writes
+
+# P18c: the branch read fails with something other than "not found": stop, no delete
+propose_case p18c-probe-fails "$V_OLD" "$V_NEW"
+marker GET "$RP/git/ref/heads/chore/version-bump" fail
+run_script propose
+expect p18c-probe-fails 1 "::error::reading chore/version-bump failed"
+check p18c-no-write no_writes
 
 # P4: an open proposal whose branch holds the same file: label only
 propose_case p4-open-same "$V_OLD" "$V_NEW"
@@ -439,12 +221,21 @@ check p4-only-label seq_is "$(lines "POST $RP/issues/7/labels")"
 # P5: an open proposal whose branch holds other content: commit on the branch head
 propose_case p5-open-other "$V_OLD" "$V_NEW"
 open_proposal "$V_BRANCH"
+commit_answer "$BR_SHA" 373168152 true
 run_script propose
 expect p5-updated 0 "updated #7"
 check p5-last-line last_line_is "updated #7"
 check p5-only-graphql seq_is "graphql"
 commit_body
 check p5-expected-head field_is '.variables.input.expectedHeadOid' "$BR_SHA"
+
+# P19: an open proposal whose head is a commit this job did not make: refused, nothing written
+propose_case p19-open-foreign-head "$V_OLD" "$V_NEW"
+open_proposal "$V_BRANCH"
+commit_answer "$BR_SHA" 999 true
+run_script propose
+expect p19-open-foreign-head 1 "::error::#7 holds a commit this job did not make; it is left alone"
+check p19-no-write no_writes
 
 # P6: the commit answer carries errors and no oid
 propose_case p6-refused "$V_OLD" "$V_NEW"
@@ -477,6 +268,12 @@ refuse_case p10-branch-main BRANCH=main
 refuse_case p10-branch-dash BRANCH=-x
 refuse_case p10-branch-equals-base BASE=feature/x BRANCH=feature/x
 refuse_case p10-file-absent FILE=missing.json
+refuse_case p10-base-query 'BASE=develop&per_page=100'
+refuse_case p10-branch-dot-dot 'BRANCH=../heads/develop'
+
+# P13: a branch that the job may not write is refused before any call
+refuse_case p13-branch-space BRANCH="a b"
+refuse_case p13-branch-colon BRANCH="a:b"
 
 # P11: the token is never printed on a successful run
 propose_case p11-token-not-printed "$V_OLD" "$V_NEW"
@@ -489,6 +286,34 @@ answer GET 'users/glyndor-net-bot%5Bbot%5D' '{"id":"abc"}'
 run_script propose
 expect p12-id-refused 1 "::error::reading the bot's identity failed"
 check p12-no-commit no_graphql
+
+# P14: an answer that is not a number is refused
+propose_case p14-open-not-a-number "$V_OLD" "$V_NEW"
+answer GET "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump" '[{"number":"7; DROP"}]'
+run_script propose
+expect p14-open-not-a-number 1 "::error::reading the open proposals failed"
+
+propose_case p14-pr-not-a-number "$V_OLD" "$V_NEW"
+answer POST "$RP/pulls" '{"number":"7; DROP"}'
+run_script propose
+expect p14-pr-not-a-number 1 "::error::opening the pull request failed"
+
+# P15: a sha the API returns that is not 40 lower-case hexadecimal characters is refused
+propose_case p15-base-sha-invalid "$V_OLD" "$V_NEW"
+answer GET "$RP/git/ref/heads/develop" '{"object":{"sha":"a b"}}'
+run_script propose
+expect p15-base-sha-invalid 1 "::error::reading develop failed"
+
+propose_case p15-head-sha-invalid "$V_OLD" "$V_NEW"
+open_proposal "$V_BRANCH"
+answer GET "$RP/git/ref/heads/chore/version-bump" '{"object":{"sha":"a b"}}'
+run_script propose
+expect p15-head-sha-invalid 1 "::error::reading chore/version-bump failed"
+
+propose_case p15-commit-oid-invalid "$V_OLD" "$V_NEW"
+answer POST graphql '{"data":{"createCommitOnBranch":{"commit":{"oid":"not-a-sha"}}}}'
+run_script propose
+expect p15-commit-oid-invalid 1 "::error::the commit on chore/version-bump was refused"
 
 # ---- workflow ---------------------------------------------------------------
 
@@ -514,5 +339,8 @@ check w5-no-expression-in-run no_expr_in_run
 
 # W6: the app asks for contents and pull requests, and nothing else
 check w6-app-permissions [ "$(app_perms)" = "$(lines "permission-contents: write" "permission-pull-requests: write")" ]
+
+# W7: the job caps every API call at 10 seconds, the bound the header of the script states
+check w7-api-timeout has "$(cat "$WF")" 'API_TIMEOUT: "10"'
 
 finish version-bump

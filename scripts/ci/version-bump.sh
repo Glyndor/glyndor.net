@@ -11,14 +11,27 @@
 #
 # The token (GH_TOKEN) is never printed: no command here traces or echoes it, and the
 # errors name the step that failed, never a response body.
+#
+# Time budget: every call is capped at API_TIMEOUT seconds and runs one after the
+# other. sync makes one call per repository (N); propose makes at most 11 calls (the base
+# ref, the base copy, the open-proposal query, the branch probe, the commit read of a
+# stale branch or of an open head, the bot id, the delete, the ref, the GraphQL commit,
+# the pull request, the label). The job's timeout (10 minutes) therefore holds while
+# (N + 11) * API_TIMEOUT < 600: with API_TIMEOUT=10 the workflow sets, that is N < 49;
+# the 6 repositories today take 170 s.
 set -euo pipefail
 
 FILE="${FILE:-src/data/versions.json}"
 TAG_RE='^[0-9A-Za-z][0-9A-Za-z.+_@-]{0,63}$'
 REPO_RE='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
-BRANCH_RE='^[A-Za-z0-9._/-]+$'
+# Branch names: segments of [A-Za-z0-9._-] joined by "/"; branch_ok refuses "." and ".."
+# segments and a leading "-".
+BRANCH_RE='^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$'
+BASE_RE='^[A-Za-z0-9._/-]+$'
+SHA_RE='^[0-9a-f]{40}$'
 work=""
 tmp=""
+BOT_ID=""
 
 cleanup() {
 	if [ -n "$tmp" ]; then
@@ -49,9 +62,25 @@ warn() {
 # check_file: FILE must be a JSON object of Glyndor repositories to strings
 check_file() {
 	if ! jq -e 'type == "object" and all(.[]; type == "string")
-		and all(keys_unsorted[]; test("\\AGlyndor/[A-Za-z0-9._-]+\\z"))' "$FILE" >/dev/null 2>&1; then
+		and all(keys_unsorted[]; test("\\AGlyndor/[A-Za-z0-9._-]+\\z")
+			and (split("/") | length == 2) and (split("/")[1] | test("\\A\\.\\.?\\z") | not))' "$FILE" >/dev/null 2>&1; then
 		fail "$FILE is not a map of Glyndor repositories to tags"
 	fi
+}
+
+# branch_ok NAME: NAME is segments of the branch alphabet joined by "/"; no segment is
+# "." or "..", and none starts with "-"
+branch_ok() {
+	local -a segs=()
+	[[ "$1" =~ $BRANCH_RE ]] || return 1
+	IFS=/ read -ra segs <<<"$1"
+	local seg=""
+	for seg in "${segs[@]}"; do
+		case "$seg" in
+		. | .. | -*) return 1 ;;
+		esac
+	done
+	return 0
 }
 
 sync() {
@@ -67,6 +96,7 @@ sync() {
 		if [ -z "$tag" ]; then
 			unread=$((unread + 1))
 			warn "$repo: no latest release could be read"
+			printf '::error::%s: no latest release could be read; its version stays as it is\n' "$repo"
 			continue
 		fi
 		if ! [[ "$tag" =~ $TAG_RE ]]; then
@@ -107,14 +137,36 @@ label() {
 		fail "#$1 is open but could not be labelled"
 }
 
+# bot_id: the numeric id of BOT, read once through the API into BOT_ID
+bot_id() {
+	[ -n "$BOT_ID" ] && return 0
+	local enc="${BOT//\[/%5B}"
+	enc="${enc//\]/%5D}"
+	BOT_ID="$(api "users/$enc" --jq .id)" || fail "reading the bot's identity failed"
+	[[ "$BOT_ID" =~ ^[0-9]+$ ]] || fail "reading the bot's identity failed"
+}
+
+# own_commit SHA: succeeds only when GitHub says the commit was made as the app (its
+# author id is the bot's) and that the commit is verified, which the API does for the
+# commits this job makes; a commit pushed by a person with a forged author is not verified
+own_commit() {
+	local out="" aid="" ver=""
+	bot_id
+	out="$(api "repos/$REPO/commits/$1" --jq '[.author.id, .commit.verification.verified] | @tsv')" ||
+		fail "reading the commit on $BRANCH failed"
+	aid="${out%%$'\t'*}"
+	ver="${out#*$'\t'}"
+	if [ -n "$aid" ] && ! [[ "$aid" =~ ^[0-9]+$ ]]; then
+		fail "reading the commit on $BRANCH failed"
+	fi
+	[ "$aid" = "$BOT_ID" ] && [ "$ver" = "true" ]
+}
+
 # commit EXPECTED_HEAD: commits FILE on BRANCH through the API, as BOT
 commit() {
-	local enc="" id="" msg="" b64="" payload="" resp="" oid=""
-	enc="${BOT//\[/%5B}"
-	enc="${enc//\]/%5D}"
-	id="$(api "users/$enc" --jq .id)" || fail "reading the bot's identity failed"
-	[[ "$id" =~ ^[0-9]+$ ]] || fail "reading the bot's identity failed"
-	msg="$(printf 'Signed-off-by: %s <%s+%s@users.noreply.github.com>' "$BOT" "$id" "$BOT")"
+	local msg="" b64="" payload="" resp="" oid=""
+	bot_id
+	msg="$(printf 'Signed-off-by: %s <%s+%s@users.noreply.github.com>' "$BOT" "$BOT_ID" "$BOT")"
 	b64="$(base64 -w0 <"$FILE")"
 	payload="$(jq -n \
 		--arg repo "$REPO" --arg branch "$BRANCH" --arg head "$1" \
@@ -130,7 +182,7 @@ commit() {
 		}')"
 	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || fail "the commit on $BRANCH failed"
 	oid="$(printf '%s' "$resp" | jq -r '.data.createCommitOnBranch.commit.oid // empty' 2>/dev/null)" || oid=""
-	[ -n "$oid" ] || fail "the commit on $BRANCH was refused"
+	[[ "$oid" =~ $SHA_RE ]] || fail "the commit on $BRANCH was refused"
 }
 
 propose() {
@@ -139,7 +191,13 @@ propose() {
 	BRANCH="${BRANCH:-chore/version-bump}"
 	BOT="${BOT:-glyndor-net-bot[bot]}"
 	[[ "$REPO" =~ $REPO_RE ]] || fail "REPO is not owner/name"
-	if ! [[ "$BRANCH" =~ $BRANCH_RE ]]; then
+	if ! [[ "$BASE" =~ $BASE_RE ]]; then
+		fail "BASE is not a branch this job may compare against"
+	fi
+	case "$BASE" in
+	*..* | -*) fail "BASE is not a branch this job may compare against" ;;
+	esac
+	if ! branch_ok "$BRANCH"; then
 		fail "BRANCH is not a branch this job may write"
 	fi
 	case "$BRANCH" in
@@ -150,7 +208,7 @@ propose() {
 	work="$(mktemp -d)"
 	local base_sha="" open="" head_sha="" n=""
 	base_sha="$(api "repos/$REPO/git/ref/heads/$BASE" --jq .object.sha)" || fail "reading $BASE failed"
-	[ -n "$base_sha" ] || fail "reading $BASE failed"
+	[[ "$base_sha" =~ $SHA_RE ]] || fail "reading $BASE failed"
 	copy_of "$base_sha" "$work/base"
 	if cmp -s -- "$work/base" "$FILE"; then
 		printf 'nothing to propose\n'
@@ -162,19 +220,36 @@ propose() {
 	if [ -n "$open" ]; then
 		[[ "$open" =~ ^[0-9]+$ ]] || fail "reading the open proposals failed"
 		head_sha="$(api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha)" || fail "reading $BRANCH failed"
-		[ -n "$head_sha" ] || fail "reading $BRANCH failed"
+		[[ "$head_sha" =~ $SHA_RE ]] || fail "reading $BRANCH failed"
 		copy_of "$head_sha" "$work/branch"
 		if cmp -s -- "$work/branch" "$FILE"; then
 			label "$open"
 			printf 'already proposed in #%s\n' "$open"
 			exit 0
 		fi
+		if ! own_commit "$head_sha"; then
+			fail "#$open holds a commit this job did not make; it is left alone"
+		fi
 		commit "$head_sha"
 		printf 'updated #%s\n' "$open"
 		exit 0
 	fi
 
-	if api "repos/$REPO/git/ref/heads/$BRANCH" >/dev/null 2>&1; then
+	# A branch that exists is deleted only when its head is base_sha or a commit this job
+	# made; "not found" (HTTP 404) means there is no branch; any other failure stops the run.
+	local probe="" perr="$work/probe.err"
+	if ! probe="$(api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha 2>"$perr")"; then
+		if grep -qF 'HTTP 404' "$perr"; then
+			probe=""
+		else
+			fail "reading $BRANCH failed"
+		fi
+	fi
+	if [ -n "$probe" ]; then
+		[[ "$probe" =~ $SHA_RE ]] || fail "reading $BRANCH failed"
+		if [ "$probe" != "$base_sha" ] && ! own_commit "$probe"; then
+			fail "the branch $BRANCH holds a commit this job did not make; it is left alone"
+		fi
 		api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" >/dev/null || fail "deleting $BRANCH failed"
 	fi
 	api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$base_sha" >/dev/null ||
