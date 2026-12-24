@@ -18,10 +18,22 @@ jobs:
       - name: Ensure PRs into main come from develop
         env:
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          failed=0
+          # An empty HEAD_REPO means the fork was deleted; it cannot be proven
+          # to be this repository, so it fails too.
+          if [ -z "$HEAD_REPO" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::PRs into main must come from this repository, not a fork (source repository was '$HEAD_REPO')."
+            failed=1
+          fi
           if [ "$HEAD_REF" != develop ]; then
-            echo "::error::PRs into main must come from develop (source was '$HEAD_REF')."
+            echo "::error::PRs into main must come from the develop branch (source branch was '$HEAD_REF')."
+            failed=1
+          fi
+          if [ "$failed" -ne 0 ]; then
             exit 1
           fi
-          echo "Source branch is develop."
+          echo "Source is develop in this repository."

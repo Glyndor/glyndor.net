@@ -65,6 +65,12 @@ name: Dependabot freshness (reusable)
 # `concurrency:` cancels an in-flight run of a pull request when a newer one starts. The group
 # key uses `github.workflow` so an unrelated caller triggering the same
 # reusable does not collide, and `github.ref` to distinguish per-ref runs.
+#
+# Silence past the limit passes only when every pinned action and pip
+# requirement is at its newest upstream release and every ecosystem in the
+# caller's dependabot.yml is one this check can compare (github-actions or
+# pip). Any other ecosystem, and a dependabot.yml that is missing or cannot be
+# parsed, fails the check, because nothing here can tell whether it is current.
 
 on:
   workflow_call:
@@ -206,6 +212,33 @@ jobs:
             done
           }
 
+          # One line for each package ecosystem of the caller's dependabot.yml
+          # that this check cannot compare with upstream, and one line when the
+          # file is missing or cannot be parsed. Prints nothing for github-actions
+          # and pip, which the helpers above compare.
+          handed_to_dependabot() {
+            local config="${DEPENDABOT_CONFIG:-.github/dependabot.yml}"
+            if [ ! -f "$config" ]; then
+              echo "$config is missing, so the ecosystems Dependabot updates cannot be read"
+              return 0
+            fi
+            python3 -I - "$config" 2>/dev/null <<'PY' || { echo "$config could not be parsed as a dependabot configuration"; return 0; }
+          import sys
+
+          import yaml
+
+          config = yaml.safe_load(open(sys.argv[1]))
+          if not isinstance(config, dict) or not isinstance(config.get("updates"), list):
+              raise SystemExit("no updates list")
+          for update in config["updates"]:
+              ecosystem = update.get("package-ecosystem") if isinstance(update, dict) else None
+              if not isinstance(ecosystem, str):
+                  raise SystemExit("an update without a package-ecosystem")
+              if ecosystem not in ("github-actions", "pip"):
+                  print(f"{ecosystem}: handed to Dependabot and not something this check can compare with upstream")
+          PY
+          }
+
           # List recent PRs (any state), filter client-side for
           # dependabot[bot], and pick the newest. Doing the filter and sort in
           # jq avoids the GitHub API's known wrinkle where
@@ -250,7 +283,10 @@ jobs:
 
           if [ "$age_days" -gt "$MAX_AGE_DAYS" ]; then
             # Silence is only an alarm when there was something to say.
-            behind="$(pins_behind_upstream; pip_pins_behind_upstream)"
+            pins_out="$(pins_behind_upstream)" || { echo "::error::could not evaluate the pinned actions"; exit 1; }
+            pip_out="$(pip_pins_behind_upstream)" || { echo "::error::could not evaluate the pinned pip requirements"; exit 1; }
+            handed_out="$(handed_to_dependabot)" || { echo "::error::could not evaluate the ecosystems in dependabot.yml"; exit 1; }
+            behind="$(printf '%s\n' "$pins_out" "$pip_out" "$handed_out" | sed '/^$/d')"
             pins="$(grep -rhoE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}' "${WORKFLOWS_DIR:-.github/workflows}" 2>/dev/null | sed -E 's/^[[:space:]]*(-[[:space:]]+)?//' | LC_ALL=C sort -u | wc -l | tr -d ' ')"
             pip_count="$(pip_pins | grep -c '^pin ' || true)"
             pip_note=""
