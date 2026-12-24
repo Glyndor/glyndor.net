@@ -52,6 +52,7 @@ if [ "$input" -eq 1 ]; then
 	case "$body" in
 	*CreateCommitOnBranchInput*) kind=commit ;;
 	*EnablePullRequestAutoMergeInput*) kind=automerge; route=graphql-automerge ;;
+	*DisablePullRequestAutoMergeInput*) kind=disable; route=graphql-disable ;;
 	esac
 fi
 {
@@ -71,6 +72,18 @@ fi
 if [ -e "$ans.fail" ]; then
 	printf 'gh: Server Error (HTTP 500)\n' >&2
 	exit 1
+fi
+# A route with an .then answer serves its first answer on the first read and the .then answer
+# on every later read, so one route can answer differently on a second read.
+if [ -e "$ans.then" ]; then
+	reads=0
+	if [ -e "$ans.reads" ]; then
+		reads="$(cat "$ans.reads")"
+	fi
+	printf '%s' $((reads + 1)) >"$ans.reads"
+	if [ "$reads" -ge 1 ]; then
+		ans="$ans.then"
+	fi
 fi
 if [ ! -e "$ans" ] && [ -e "$ans.notfound" ]; then
 	printf 'stand-in: %s does not exist\ngh: Not Found (HTTP 404)\n' "$key" >&2
@@ -206,7 +219,7 @@ writes() {
 			if ($i ~ /^-/) continue
 			if (route == "") route = $i
 		}
-		if (isgql) print ($NF == "body=automerge" ? "automerge" : "graphql")
+		if (isgql) print ($NF == "body=automerge" ? "automerge" : ($NF == "body=disable" ? "disable" : "graphql"))
 		else if (method != "") print method, route
 		else if (hasf) print "POST", route
 	}' "$CASE/log"
@@ -218,6 +231,11 @@ seq_is() {
 
 no_writes() {
 	[ -z "$(writes)" ]
+}
+
+# no_automerge: no auto-merge request was made
+no_automerge() {
+	! grep -qF "body=automerge" "$CASE/log" 2>/dev/null
 }
 
 no_route() {
@@ -281,7 +299,12 @@ propose_case() {
 	answer POST "$RP/pulls" '{"number":7,"node_id":"PR_kwDOA"}'
 	answer POST "$RP/issues/7/labels" '[]'
 	compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+	# GraphQL inputs the job relies on: EnablePullRequestAutoMergeInput {pullRequestId, mergeMethod,
+	# expectedHeadOid, commitHeadline, commitBody} (introspected 2026-12-24); the enable payload's
+	# pullRequest.id is read back. DisablePullRequestAutoMergeInput: pullRequestId: ID! (required),
+	# the payload's pullRequest.id is read back (introspected 2026-12-24).
 	answer POST graphql-automerge '{"data":{"enablePullRequestAutoMerge":{"pullRequest":{"id":"PR_kwDOA"}}}}'
+	answer POST graphql-disable '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"id":"PR_kwDOA"}}}}'
 }
 
 # pr_json NUMBER BRANCH FULL_NAME USER_ID HEAD_SHA AUTO_ON: one open pull request, as listed
@@ -307,10 +330,19 @@ update_case() {
 
 # compare_answer BRANCH AUTHOR_JSON COMMITTER_JSON VERIFIED_JSON REASON_JSON TOTAL FILES_JSON:
 # the compare API answers for BRANCH with one commit of these fields and the given files
+compare_json() {
+	jq -cn --argjson a "$1" --argjson c "$2" --argjson v "$3" \
+		--argjson r "$4" --argjson t "$5" --argjson f "$6" \
+		'{total_commits: $t, commits: [{author: {id: $a}, committer: {id: $c}, commit: {verification: {verified: $v, reason: $r}}}], files: ($f | map({filename: .}))}'
+}
+
 compare_answer() {
-	answer GET "$RP/compare/develop...$1" "$(jq -cn --argjson a "$2" --argjson c "$3" --argjson v "$4" \
-		--argjson r "$5" --argjson t "$6" --argjson f "$7" \
-		'{total_commits: $t, commits: [{author: {id: $a}, committer: {id: $c}, commit: {verification: {verified: $v, reason: $r}}}], files: ($f | map({filename: .}))}')"
+	answer GET "$RP/compare/develop...$1" "$(compare_json "$2" "$3" "$4" "$5" "$6" "$7")"
+}
+
+# compare_then: the same compare answer for the second and later reads of the route
+compare_then() {
+	printf '%s' "$(compare_json "$2" "$3" "$4" "$5" "$6" "$7")" >"$CASE/answers/$(route_key GET "$RP/compare/develop...$1").then"
 }
 
 # commit_answer SHA AUTHOR_ID VERIFIED: the commits API answers for SHA (stale-branch helper)

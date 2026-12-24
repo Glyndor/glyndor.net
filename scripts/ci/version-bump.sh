@@ -5,41 +5,56 @@
 #                            Glyndor repository it lists. Reads only, with GH_TOKEN. One
 #                            "<repo>: <old> -> <new>" line per change; changed=0 or
 #                            changed=1 is appended to GITHUB_OUTPUT when that is set.
-#   version-bump.sh propose  opens or updates the one pull request of this job against BASE
-#                            so that it carries FILE as it is in the working tree, as the
-#                            site's app (GH_TOKEN). Each run works on its own branch,
-#                            chore/version-bump-<run id>-<attempt>; the job never deletes or
-#                            force-moves a ref. The commits go through the API, so GitHub
+#   version-bump.sh propose  opens or updates the one pull request of this job against
+#                            develop so that it carries FILE as it is in the working tree,
+#                            as the site's app (GH_TOKEN). Each run works on its own branch,
+#                            chore/version-bump-<run id>-<attempt>; the job never deletes a
+#                            ref and never moves one that exists. The commits go through the API, so GitHub
 #                            signs them. When the pull request holds only the job's commits
-#                            and FILE, auto-merge is enabled for exactly that head.
+#                            and FILE, auto-merge is enabled for exactly the head checked.
 #
 # The token (GH_TOKEN) is never printed: no command here traces or echoes it, and the
 # errors name the step that failed, never a response body.
 #
-# A commit is the job's own only when the four fields of the commit say so: the author is
-# the app (the bot's id), the committer is GitHub's web-flow account (WEB_FLOW_ID), GitHub
-# verifies the signature and the reason is "valid". A person who commits has themselves as
-# author and committer; a commit with a foreign author is not signed by GitHub.
+# A commit is the job's own only when its four fields say so: the author is the app (the
+# bot's id), the committer is GitHub's web-flow account (WEB_FLOW_ID), GitHub verifies the
+# signature and the reason is "valid". A person who commits has themselves as author and
+# committer; a commit with a foreign author is not signed by GitHub.
+#
+# What the job guarantees: the auto-merge is enabled only for the head the job checked
+# (expectedHeadOid), and only when every commit on the branch is the job's own and the
+# files changed are exactly FILE. A later push by a person with write access is not
+# re-checked until the next run, which finds the proposal no longer qualifying: it turns
+# the auto-merge off and fails. Between two runs what stands is develop's ruleset (the
+# required checks, squash only, signed commits).
+#
+# A run ends green only when it proposed or updated the version file, or found nothing to
+# do. A proposal that does not qualify ends in one error line that names the reason and
+# what a person does; the next run opens a fresh proposal once that one is closed.
 #
 # Time budget: every call is capped at API_TIMEOUT seconds, and timeout sends KILL 5 s
 # after TERM, so one call takes at most API_TIMEOUT + 5 seconds (15 with the workflow's
 # API_TIMEOUT=10). The calls run one after the other. sync makes one per repository (N,
-# refused above MAX_REPOS). propose makes at most 10 calls, on a new proposal: the base
-# ref, the base copy, the bot id, the open-proposal list, the ref, the commit, the pull
-# request, the label, the compare and the auto-merge. The job's 10 minutes hold while
-# (N + 10) * (API_TIMEOUT + 5) < 600: with the workflow's values that is N + 10 < 40, so
-# N <= MAX_REPOS = 29; the 6 repositories today take 240 s.
+# refused above MAX_REPOS). propose makes at most 10 calls: a new proposal makes 10 (the
+# base ref, the base copy, the bot id, the open-proposal list, the ref, the commit, the
+# pull request, the label, the compare and the auto-merge), an update makes 9, and a
+# refusal that turns the auto-merge off makes 7 to 9. The job has 10 minutes; 150 s of them
+# are kept for the checkout, the token and the two scripts, so the calls may take 450 s:
+# (N + 10) * 15 <= 450, that is N + 10 <= 30, so N <= MAX_REPOS = 20. The 6 repositories
+# today take 240 s.
 set -euo pipefail
 
-# The job's constants: the workflow passes FILE and REPO; the script accepts only these.
+# The job's constants: the workflow passes FILE, REPO and the run's numbers; the script
+# accepts only these.
 JOB_REPO="Glyndor/glyndor.net"
 JOB_FILE="src/data/versions.json"
+JOB_BASE="develop"
 JOB_BOT="glyndor-net-bot[bot]"
 # The id of GitHub's web-flow account: the committer of every commit that GitHub creates and
 # signs for an authenticated request, the app's own commits included.
 WEB_FLOW_ID=19864447
 JOB_BRANCH_RE='^chore/version-bump-[0-9]+-[0-9]+$'
-MAX_REPOS=29
+MAX_REPOS=20
 MAX_COMPARE=20
 
 FILE="${FILE:-src/data/versions.json}"
@@ -53,6 +68,7 @@ COMMIT_OID=""
 CMP_COUNT=0
 CMP_OWN=0
 CMP_FILES=""
+JUDGE=""
 
 cleanup() {
 	if [ -n "$tmp" ]; then
@@ -148,7 +164,7 @@ copy_of() {
 	printf '%s' "$b64" | base64 -d >"$2" 2>/dev/null || fail "reading $FILE failed"
 }
 
-# label NUMBER: the proposal carries the type:deps label (adding it twice is not an error)
+# label NUMBER: the proposal the job opened carries the type:deps label (adding it twice is not an error)
 label() {
 	api -X POST "repos/$REPO/issues/$1/labels" -f 'labels[]=type:deps' >/dev/null ||
 		fail "#$1 is open but could not be labelled"
@@ -184,6 +200,18 @@ compare_branch() {
 	[ "$CMP_COUNT" -ge 1 ] || CMP_OWN=0
 }
 
+# judge: JUDGE is the reason the compared proposal does not qualify, empty when it does
+judge() {
+	JUDGE=""
+	if [ "$CMP_COUNT" -gt "$MAX_COMPARE" ]; then
+		JUDGE="holds more than $MAX_COMPARE commits; close the proposal (the next run opens a fresh one)"
+	elif [ "$CMP_OWN" != 1 ]; then
+		JUDGE="holds a commit this job did not make; remove that commit or close the proposal (the next run opens a fresh one)"
+	elif [ "$CMP_FILES" != "$FILE" ]; then
+		JUDGE="holds a file other than the version file; remove that file or close the proposal (the next run opens a fresh one)"
+	fi
+}
+
 # commit EXPECTED_HEAD BRANCH: commits FILE on BRANCH through the API, signed by GitHub;
 # the new commit's id is left in COMMIT_OID
 commit() {
@@ -209,17 +237,40 @@ commit() {
 	COMMIT_OID="$oid"
 }
 
-# auto_merge NUMBER NODE_ID BRANCH HEAD AUTO_ON: enables auto-merge for HEAD when the
-# branch holds only the job's commits and FILE; otherwise warns and leaves the pull request
-# alone. AUTO_ON=1 means auto-merge is already on for HEAD.
+# disable_auto NUMBER NODE_ID: turns the auto-merge off for the pull request
+disable_auto() {
+	local payload="" resp=""
+	payload="$(jq -n --arg id "$2" '{
+		query: "mutation($input: DisablePullRequestAutoMergeInput!) { disablePullRequestAutoMerge(input: $input) { pullRequest { id } } }",
+		variables: { input: { pullRequestId: $id } }
+	}')"
+	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || resp=""
+	jq -e '.data.disablePullRequestAutoMerge.pullRequest.id // empty' <<<"$resp" >/dev/null 2>&1 ||
+		fail "#$1 does not qualify and turning its auto-merge off failed: auto-merge may still be on; turn it off by hand"
+}
+
+# leave NUMBER NODE_ID WAS_ON MESSAGE: the proposal does not qualify. Its auto-merge is turned
+# off first when it was on before this run; then the run fails with the reason.
+leave() {
+	if [ "$3" = true ]; then
+		disable_auto "$1" "$2"
+	fi
+	fail "#$1 $4"
+}
+
+# auto_merge NUMBER NODE_ID BRANCH HEAD LISTED_HEAD WAS_ON: enables auto-merge for HEAD when
+# the branch holds only the job's commits and FILE; LISTED_HEAD is the head listed before the
+# run, so a head already enabled is left alone
 auto_merge() {
-	local n="$1" nid="$2" branch="$3" head="$4" auto_on="$5"
+	local n="$1" nid="$2" branch="$3" head="$4" listed="$5" was_on="$6"
 	compare_branch "$branch"
-	if [ "$CMP_COUNT" -gt "$MAX_COMPARE" ] || [ "$CMP_OWN" != 1 ] || [ "$CMP_FILES" != "$FILE" ]; then
-		warn "#$n is left for a person: it holds more than the version file"
+	judge
+	if [ -n "$JUDGE" ]; then
+		leave "$n" "$nid" "$was_on" "$JUDGE"
+	fi
+	if [ "$was_on" = true ] && [ "$head" = "$listed" ]; then
 		return 0
 	fi
-	[ "$auto_on" = 1 ] && return 0
 	local payload="" resp=""
 	payload="$(jq -n --arg id "$nid" --arg head "$head" \
 		--arg headline "chore: bump project versions (#$n)" \
@@ -250,26 +301,26 @@ new_proposal() {
 	n="${BASH_REMATCH[1]}"
 	nid="${BASH_REMATCH[2]}"
 	label "$n"
-	auto_merge "$n" "$nid" "$BRANCH" "$COMMIT_OID" 0
+	auto_merge "$n" "$nid" "$BRANCH" "$COMMIT_OID" "" false
 	printf 'opened #%s\n' "$n"
 }
 
-# update_proposal NUMBER BRANCH HEAD NODE_ID AUTO: the job's open proposal
+# update_proposal NUMBER BRANCH HEAD NODE_ID AUTO: the job's open proposal, as listed
 update_proposal() {
-	local n="$1" ref="$2" hsha="$3" nid="$4" auto="$5" auto_on=0
+	local n="$1" ref="$2" hsha="$3" nid="$4" auto="$5"
 	copy_of "$hsha" "$work/branch"
 	if cmp -s -- "$work/branch" "$FILE"; then
-		label "$n"
-		[ "$auto" = true ] && auto_on=1
-		auto_merge "$n" "$nid" "$ref" "$hsha" "$auto_on"
+		auto_merge "$n" "$nid" "$ref" "$hsha" "$hsha" "$auto"
 		printf 'already proposed in #%s\n' "$n"
 		exit 0
 	fi
 	compare_branch "$ref"
-	[ "$CMP_COUNT" -le "$MAX_COMPARE" ] || fail "#$n holds more than $MAX_COMPARE commits; it is left alone"
-	[ "$CMP_OWN" = 1 ] || fail "#$n holds a commit this job did not make; it is left alone"
+	judge
+	if [ -n "$JUDGE" ]; then
+		leave "$n" "$nid" "$auto" "$JUDGE"
+	fi
 	commit "$hsha" "$ref"
-	auto_merge "$n" "$nid" "$ref" "$COMMIT_OID" 0
+	auto_merge "$n" "$nid" "$ref" "$COMMIT_OID" "$hsha" "$auto"
 	printf 'updated #%s\n' "$n"
 }
 
@@ -278,11 +329,12 @@ propose() {
 	[ "$REPO" = "$JOB_REPO" ] || fail "REPO is not the repository this job serves"
 	[ "$FILE" = "$JOB_FILE" ] || fail "FILE is not the version file"
 	BOT="$JOB_BOT"
-	BASE="${BASE:-develop}"
+	BASE="${BASE:-$JOB_BASE}"
 	[[ "$BASE" =~ $BASE_RE ]] || fail "BASE is not a branch this job may compare against"
 	case "$BASE" in
 	*..* | -*) fail "BASE is not a branch this job may compare against" ;;
 	esac
+	[ "$BASE" = "$JOB_BASE" ] || fail "BASE is not the branch this job proposes against"
 	local run_id="${GITHUB_RUN_ID:-}" attempt="${GITHUB_RUN_ATTEMPT:-}"
 	[[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]] ||
 		fail "GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be the run's numbers"

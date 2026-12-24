@@ -204,61 +204,158 @@ check u1-auto-on-the-commit auto_is '.variables.input.expectedHeadOid' "$OID"
 update_case u2-committer-other "$V_OLD"
 compare_answer "$BR" 373168152 999 true '"valid"' 1 '["src/data/versions.json"]'
 run_script propose
-expect u2-committer-other 1 "::error::#7 holds a commit this job did not make; it is left alone"
+expect u2-committer-other 1 "::error::#7 holds a commit this job did not make"
 check u2-no-write no_writes
 
 update_case u3-not-verified "$V_OLD"
 compare_answer "$BR" 373168152 19864447 false '"valid"' 1 '["src/data/versions.json"]'
 run_script propose
-expect u3-not-verified 1 "::error::#7 holds a commit this job did not make; it is left alone"
+expect u3-not-verified 1 "::error::#7 holds a commit this job did not make"
 check u3-no-write no_writes
 
 update_case u4-reason-unsigned "$V_OLD"
 compare_answer "$BR" 373168152 19864447 true '"unsigned"' 1 '["src/data/versions.json"]'
 run_script propose
-expect u4-reason-unsigned 1 "::error::#7 holds a commit this job did not make; it is left alone"
+expect u4-reason-unsigned 1 "::error::#7 holds a commit this job did not make"
 check u4-no-write no_writes
 
 update_case u5-reason-bad-email "$V_OLD"
 compare_answer "$BR" 373168152 19864447 true '"bad_email"' 1 '["src/data/versions.json"]'
 run_script propose
-expect u5-reason-bad-email 1 "::error::#7 holds a commit this job did not make; it is left alone"
+expect u5-reason-bad-email 1 "::error::#7 holds a commit this job did not make"
 check u5-no-write no_writes
 
 update_case u6-author-other "$V_OLD"
 compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
 run_script propose
-expect u6-author-other 1 "::error::#7 holds a commit this job did not make; it is left alone"
+expect u6-author-other 1 "::error::#7 holds a commit this job did not make"
 check u6-no-write no_writes
 
 # U7: more than 20 commits: refused, nothing written
 update_case u7-too-many "$V_OLD"
 compare_answer "$BR" 373168152 19864447 true '"valid"' 21 '["src/data/versions.json"]'
 run_script propose
-expect u7-too-many 1 "::error::#7 holds more than 20 commits; it is left alone"
+expect u7-too-many 1 "::error::#7 holds more than 20 commits"
 check u7-no-write no_writes
 
-# U8: the job's commits, but the pull request also holds a second file: no auto-merge, a warning
+# U8: the pull request also holds a second file: refused before any write, with the reason
 update_case u8-second-file "$V_OLD"
 compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json","src/other.json"]'
 run_script propose
-expect u8-warned 0 "::warning::#7 is left for a person: it holds more than the version file"
-check u8-last-line last_line_is "updated #7"
-check u8-commit-only seq_is graphql
+expect u8-second-file 1 "::error::#7 holds a file other than the version file"
+check u8-no-write no_writes
+
+# U18: the proposal already holds FILE, but its branch also holds a commit the job did not make:
+# refused, no auto-merge
+update_case u18-already-proposed-foreign "$V_NEW"
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u18-already-proposed-foreign 1 "::error::#7 holds a commit this job did not make"
+check u18-no-auto-merge no_automerge
+check u18-no-write no_writes
+
+# U19: the base's copy cannot be read: refused before any write
+propose_case u19-base-copy-unreadable "$V_OLD" "$V_NEW"
+marker GET "$RP/contents/src/data/versions.json?ref=$BASE_SHA" fail
+run_script propose
+expect u19-base-copy-unreadable 1 "::error::reading src/data/versions.json failed"
+check u19-no-write no_writes
+
+# U20: a compare whose commit count is not a number is refused
+update_case u20-compare-count-invalid "$V_OLD"
+answer GET "$RP/compare/develop...$BR" '{"total_commits":"many","commits":[],"files":[]}'
+run_script propose
+expect u20-compare-count-invalid 1 "::error::reading the commits of $BR failed"
+check u20-no-write no_writes
+
+# U21: a proposal whose branch holds no commit is refused
+update_case u21-no-commits "$V_OLD"
+answer GET "$RP/compare/develop...$BR" '{"total_commits":0,"commits":[],"files":[]}'
+run_script propose
+expect u21-no-commits 1 "::error::#7 holds a commit this job did not make"
+check u21-no-write no_writes
+
+# U22: an unknown command is refused with the usage line, it does not exit 0
+new_case u22-usage
+seed "$V_OLD"
+run_script sync-and-propose
+expect u22-usage 1 "::error::usage: version-bump.sh sync|propose"
+check u22-no-call no_log
+
+# U23: the version file is absent from the tree: the absence is what refuses (the allow-list passes)
+propose_case u23-file-absent "$V_OLD" "$V_NEW"
+rm -- "$CASE/src/data/versions.json"
+run_script propose
+expect u23-file-absent 1 "::error::src/data/versions.json is absent"
+check u23-no-call no_log
+
+# U24: the commit adds one: the second read of the compare counts 21, refused after the commit
+update_case u24-count-after-commit "$V_OLD"
+compare_answer "$BR" 373168152 19864447 true '"valid"' 20 '["src/data/versions.json"]'
+compare_then "$BR" 373168152 19864447 true '"valid"' 21 '["src/data/versions.json"]'
+run_script propose
+expect u24-count-after-commit 1 "::error::#7 holds more than 20 commits"
+check u24-commit-then-no-auto seq_is graphql
+
+# D0 to D5: the auto-merge was on before the run and the proposal does not qualify: it is turned
+# off once, then the run fails; with the disable failing, the error says auto-merge may be on
+update_case d0-foreign-after-commit "$V_OLD" true
+compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+compare_then "$BR" 999 19864447 true '"valid"' 2 '["src/data/versions.json"]'
+run_script propose
+expect d0-foreign-after-commit 1 "::error::#7 holds a commit this job did not make"
+check d0-commit-then-disabled-once seq_is "$(lines graphql disable)"
+
+update_case d1-foreign-before-commit "$V_OLD" true
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect d1-foreign-before-commit 1 "::error::#7 holds a commit this job did not make"
+check d1-disabled-once seq_is disable
+
+update_case d2-second-file-after-commit "$V_OLD" true
+compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+compare_then "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json","src/other.json"]'
+run_script propose
+expect d2-second-file-after-commit 1 "::error::#7 holds a file other than the version file"
+check d2-commit-then-disabled-once seq_is "$(lines graphql disable)"
+
+update_case d3-count-after-commit "$V_OLD" true
+compare_answer "$BR" 373168152 19864447 true '"valid"' 20 '["src/data/versions.json"]'
+compare_then "$BR" 373168152 19864447 true '"valid"' 21 '["src/data/versions.json"]'
+run_script propose
+expect d3-count-after-commit 1 "::error::#7 holds more than 20 commits"
+check d3-commit-then-disabled-once seq_is "$(lines graphql disable)"
+
+update_case d4-already-proposed-foreign "$V_NEW" true
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect d4-already-proposed-foreign 1 "::error::#7 holds a commit this job did not make"
+check d4-disabled-once seq_is disable
+
+update_case d5-disable-fails "$V_OLD" true
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+answer POST graphql-disable '{"errors":[{"message":"not allowed"}]}'
+run_script propose
+expect d5-disable-fails 1 "::error::#7 does not qualify and turning its auto-merge off failed: auto-merge may still be on"
+check d5-one-attempt seq_is disable
+
+# P24: the base is the job's own branch: any other is refused before any call
+refuse_case p24-base-main BASE=main
+refuse_case p24-base-other BASE=release/2026
 
 # U9: the branch already holds FILE: label, auto-merge for its head, already proposed
 update_case u9-already-proposed "$V_NEW"
 run_script propose
 expect u9-already-proposed 0 "already proposed in #7"
 check u9-last-line last_line_is "already proposed in #7"
-check u9-label-then-auto seq_is "$(lines "POST $RP/issues/7/labels" automerge)"
+check u9-auto-merge seq_is "automerge"
 check u9-auto-on-its-head auto_is '.variables.input.expectedHeadOid' "$BR_OLD_SHA"
 
 # U10: auto-merge already on for the head: nothing to enable
 update_case u10-already-enabled "$V_NEW" true
 run_script propose
 expect u10-already-enabled 0 "already proposed in #7"
-check u10-only-label seq_is "$(lines "POST $RP/issues/7/labels")"
+check u10-no-write no_writes
 
 # U11: the auto-merge request is refused: one error line
 update_case u11-automerge-refused "$V_OLD"
