@@ -44,20 +44,14 @@ const prompt = "guest@glyndor:~$";
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">cd ~/projects && ls -l</span>
 		</p>
-		<p class="rise mt-2 pl-4 text-sm text-muted-foreground" style="animation-delay:80ms">
+		<p class="rise anim-at-80 mt-2 pl-4 text-sm text-muted-foreground">
 			# {t.projectsIndex.subtitle}
 		</p>
-		<p
-			class="rise mt-1 pl-4 text-xs text-muted-foreground/80"
-			style="animation-delay:120ms"
-		>
+		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground/80">
 			total {projects.length}
 		</p>
 
-		<div
-			class="rise mt-5 divide-y divide-border-strong border-y border-border-strong text-sm"
-			style="animation-delay:160ms"
-		>
+		<div class="rise anim-at-160 mt-5 divide-y divide-border-strong border-y border-border-strong text-sm">
 			{
 				projects.map((project) => (
 					<>
@@ -127,18 +121,15 @@ const prompt = "guest@glyndor:~$";
 		</div>
 
 		<!-- showcase -->
-		<h2 class="rise mt-12 text-sm" style="animation-delay:220ms">
+		<h2 class="rise anim-at-220 mt-12 text-sm">
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls -l ~/showcase</span>
 		</h2>
-		<p class="rise mt-2 pl-4 text-xs text-muted-foreground/80" style="animation-delay:260ms">
+		<p class="rise anim-at-260 mt-2 pl-4 text-xs text-muted-foreground/80">
 			# {t.home.showcase.heading.toLowerCase()}
 		</p>
 
-		<div
-			class="rise mt-4 border-y border-border-strong px-2 py-6 text-sm text-muted-foreground/80"
-			style="animation-delay:300ms"
-		>
+		<div class="rise anim-at-300 mt-4 border-y border-border-strong px-2 py-6 text-sm text-muted-foreground/80">
 			total 0 — {t.home.showcase.subheading}
 		</div>
 	</div>

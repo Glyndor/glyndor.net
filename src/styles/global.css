@@ -149,7 +149,7 @@
 /* --- Terminal primitives -------------------------------------------------- */
 
 /* A command that "types" itself: width animates from 0 to its content width.
-   Set --w (ch) and --n (steps) inline; degrades to full width with no motion. */
+   Set --w (ch) and --n (steps) with a type-N class; degrades to full width with no motion. */
 .type {
 	display: inline-block;
 	overflow: hidden;
@@ -189,16 +189,16 @@
 	animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
-/* Benchmark bar fill: grows from 0 to its target width (set via --w),
-   same "animate toward a CSS-variable end state" trick as .type. */
+/* Benchmark bar fill: an SVG rect whose width attribute is the value; it
+   grows from the left edge to that width. */
 .barfill {
-	width: var(--w, 100%);
+	transform-origin: left;
 	animation: barfill 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @keyframes barfill {
 	from {
-		width: 0;
+		transform: scaleX(0);
 	}
 }
 
@@ -217,7 +217,182 @@
 	animation: glitch 0.28s steps(2, jump-none);
 }
 
+/* --- Timing --------------------------------------------------------------- */
+
+/* The content security policy forbids style attributes, so every start time
+   is a class. They sit after the classes above: each of those sets the
+   `animation` shorthand, which resets the delay. */
+.anim-at-60 {
+	animation-delay: 60ms;
+}
+
+.anim-at-80 {
+	animation-delay: 80ms;
+}
+
+.anim-at-100 {
+	animation-delay: 100ms;
+}
+
+.anim-at-120 {
+	animation-delay: 120ms;
+}
+
+.anim-at-140 {
+	animation-delay: 140ms;
+}
+
+.anim-at-150 {
+	animation-delay: 150ms;
+}
+
+.anim-at-160 {
+	animation-delay: 160ms;
+}
+
+.anim-at-180 {
+	animation-delay: 180ms;
+}
+
+.anim-at-200 {
+	animation-delay: 200ms;
+}
+
+.anim-at-220 {
+	animation-delay: 220ms;
+}
+
+.anim-at-240 {
+	animation-delay: 240ms;
+}
+
+.anim-at-260 {
+	animation-delay: 260ms;
+}
+
+.anim-at-280 {
+	animation-delay: 280ms;
+}
+
+.anim-at-300 {
+	animation-delay: 300ms;
+}
+
+.anim-at-340 {
+	animation-delay: 340ms;
+}
+
+.anim-at-350 {
+	animation-delay: 350ms;
+}
+
+.anim-at-360 {
+	animation-delay: 360ms;
+}
+
+.anim-at-420 {
+	animation-delay: 420ms;
+}
+
+.anim-at-430 {
+	animation-delay: 430ms;
+}
+
+.anim-at-490 {
+	animation-delay: 490ms;
+}
+
+.anim-at-500 {
+	animation-delay: 500ms;
+}
+
+.anim-at-560 {
+	animation-delay: 560ms;
+}
+
+.anim-at-570 {
+	animation-delay: 570ms;
+}
+
+.anim-at-630 {
+	animation-delay: 630ms;
+}
+
+.anim-at-640 {
+	animation-delay: 640ms;
+}
+
+.anim-at-650 {
+	animation-delay: 650ms;
+}
+
+.anim-at-700 {
+	animation-delay: 700ms;
+}
+
+.anim-at-710 {
+	animation-delay: 710ms;
+}
+
+.anim-at-770 {
+	animation-delay: 770ms;
+}
+
+.anim-at-780 {
+	animation-delay: 780ms;
+}
+
+.anim-at-850 {
+	animation-delay: 850ms;
+}
+
+.anim-at-1000 {
+	animation-delay: 1000ms;
+}
+
+.anim-at-1150 {
+	animation-delay: 1150ms;
+}
+
+.anim-at-1500 {
+	animation-delay: 1500ms;
+}
+
+.anim-at-1700 {
+	animation-delay: 1700ms;
+}
+
+.anim-at-1800 {
+	animation-delay: 1800ms;
+}
+
+.type-6 {
+	--w: 6ch;
+	--n: 6;
+}
+
+.type-15 {
+	--w: 15ch;
+	--n: 15;
+}
+
+.type-17 {
+	--w: 17ch;
+	--n: 17;
+}
+
 /* --- Motion --------------------------------------------------------------- */
+
+/* Cross-fade between pages of this site, done by the browser itself. */
+@view-transition {
+	navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	@view-transition {
+		navigation: none;
+	}
+}
 
 @keyframes type {
 	from {
@@ -434,9 +609,6 @@
 	}
 	.type {
 		width: var(--w, auto);
-	}
-	.barfill {
-		width: var(--w, 100%);
 	}
 	html {
 		scroll-behavior: auto;

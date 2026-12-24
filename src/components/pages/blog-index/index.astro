@@ -40,16 +40,16 @@ const filterHref = (project: string | null) =>
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls -l ~/blog</span>
 		</p>
-		<p class="rise mt-2 pl-4 text-sm text-muted-foreground" style="animation-delay:80ms">
+		<p class="rise anim-at-80 mt-2 pl-4 text-sm text-muted-foreground">
 			# {t.blog.subtitle}
 		</p>
-		<p class="rise mt-1 pl-4 text-xs text-muted-foreground/80" style="animation-delay:120ms">
+		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground/80">
 			total {page.total}
 		</p>
 
 		{
 			projects.length > 0 && (
-				<div class="rise mt-4 flex flex-wrap gap-1" style="animation-delay:140ms">
+				<div class="rise anim-at-140 mt-4 flex flex-wrap gap-1">
 					<a
 						href={filterHref(null)}
 						aria-current={activeProject === null ? "page" : undefined}
@@ -80,14 +80,11 @@ const filterHref = (project: string | null) =>
 
 		{
 			posts.length === 0 ? (
-				<p class="rise mt-6 text-sm text-muted-foreground" style="animation-delay:160ms">
+				<p class="rise anim-at-160 mt-6 text-sm text-muted-foreground">
 					# {t.blog.empty}
 				</p>
 			) : (
-				<div
-					class="rise mt-5 divide-y divide-border-strong border-y border-border-strong text-sm"
-					style="animation-delay:160ms"
-				>
+				<div class="rise anim-at-160 mt-5 divide-y divide-border-strong border-y border-border-strong text-sm">
 					{posts.map((post) => (
 						<a
 							href={localizePath(`/blog/${post.slug}`, locale)}

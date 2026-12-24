@@ -7,7 +7,6 @@ import { defaultLocale, getDictionary, locales, localizePath, stripLocale } from
 import { canonicalUrl } from "@/lib/url";
 import "@/styles/global.css";
 import { getImage } from "astro:assets";
-import { ClientRouter } from "astro:transitions";
 
 interface Props {
 	locale: Locale;
@@ -94,9 +93,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 			name: t.site.name,
 			url: "https://glyndor.net",
 		})}
-		/>
-		<ClientRouter />
-	</head>
+		/>	</head>
 	<body class="crt grain relative flex h-dvh flex-col overflow-hidden">
 		<!-- Atmosphere: CRT glass, no boxes -->
 		<div aria-hidden="true" class="vignette pointer-events-none fixed inset-0 -z-10"></div>
