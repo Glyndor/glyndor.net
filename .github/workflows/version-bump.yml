@@ -3,6 +3,8 @@ name: version-bump
 # Keeps src/data/versions.json in sync with upstream GitHub releases and opens
 # a PR when a tag changes. Builds stay reproducible (no network at build time);
 # the displayed version updates only through a reviewed PR.
+# The proposal is made by the site's app: the workflow token may not open pull requests.
+# The proposal is checked on every run, also when there is nothing new to propose.
 on:
   schedule:
     - cron: "0 6 * * *"
@@ -13,51 +15,52 @@ on:
     types: [release]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+concurrency:
+  group: version-bump
+  cancel-in-progress: false
 
 jobs:
   bump:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    # Bound: the releases are read in seconds; ten minutes is the floor for any job here.
+    timeout-minutes: 10
     env:
-      GH_TOKEN: ${{ github.token }}
       FILE: src/data/versions.json
+      API_TIMEOUT: "10"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The schedule runs from main; what is compared and proposed is develop.
+          ref: develop
+          persist-credentials: false
 
-      - name: Sync versions from latest releases
+      - name: Read the latest release of every project
         id: sync
-        run: |
-          set -euo pipefail
-          changed=0
-          for repo in $(jq -r 'keys[]' "$FILE"); do
-            tag=$(gh api "repos/$repo/releases/latest" --jq '.tag_name' 2>/dev/null || true)
-            [ -z "$tag" ] && continue
-            cur=$(jq -r --arg r "$repo" '.[$r]' "$FILE")
-            if [ "$tag" != "$cur" ]; then
-              tmp=$(mktemp)
-              jq --arg r "$repo" --arg t "$tag" '.[$r] = $t' "$FILE" > "$tmp"
-              mv "$tmp" "$FILE"
-              echo "$repo: $cur -> $tag"
-              changed=1
-            fi
-          done
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ./scripts/ci/version-bump.sh sync
 
-      - name: Open pull request
+      - name: Mint a token for the site's app
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.GLYNDOR_NET_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.GLYNDOR_NET_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Propose the change
         if: steps.sync.outputs.changed == '1'
-        run: |
-          set -euo pipefail
-          branch="chore/version-bump-${{ github.run_id }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add "$FILE"
-          git commit -s -m "chore: bump project versions"
-          git push origin "$branch"
-          gh pr create \
-            --base develop \
-            --head "$branch" \
-            --title "chore: bump project versions" \
-            --body "Automated sync of src/data/versions.json from upstream GitHub releases." \
-            --label type:deps
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: bash ./scripts/ci/version-bump.sh propose
+
+      - name: Watch the open proposal
+        if: steps.sync.outputs.changed != '1'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: bash ./scripts/ci/version-bump.sh watch
