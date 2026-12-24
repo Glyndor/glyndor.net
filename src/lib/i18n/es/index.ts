@@ -178,34 +178,6 @@ export const es: Dictionary = {
 			url: "https://pkg.go.dev/github.com/Glyndor/authcore",
 			repo: "https://github.com/Glyndor/authcore",
 		},
-		specio: {
-			name: "specio",
-			tagline: "Descubre con qué está hecho un sitio web.",
-			summary:
-				"specio es una extensión de Chrome que detecta las tecnologías detrás de cualquier sitio web — CMS, frameworks, analítica, CDNs, servidores, fuentes y más — directo desde la barra de herramientas. Gratis, multilingüe y de código abierto: una alternativa a Wappalyzer sin cuenta y sin rastreo.",
-			features: [
-				"Detección de CMS, framework y stack",
-				"Huella de analítica, CDN y fuentes",
-				"Gratis, multilingüe, sin cuenta",
-				"Manifest V3, código abierto",
-			],
-			status: "released",
-			repo: "https://github.com/Glyndor/specio",
-		},
-		viden: {
-			name: "viden",
-			tagline: "Encuentra y descarga el video de cualquier página.",
-			summary:
-				"viden es una extensión de Chrome que detecta y descarga el video que se reproduce en una página — incluyendo streams ocultos u ofuscados por MP4 progresivo, HLS o DASH. Gratis, sin límites, multilingüe, y nunca pide una cuenta.",
-			features: [
-				"Detecta streams de video ocultos u ofuscados",
-				"MP4 progresivo, HLS y DASH",
-				"Gratis y sin límites, sin cuenta",
-				"Manifest V3, multilingüe",
-			],
-			status: "inDevelopment",
-			repo: "https://github.com/Glyndor/viden",
-		},
 	},
 	helmlyAgent: {
 		name: "helmly-agent",

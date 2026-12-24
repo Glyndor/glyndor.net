@@ -65,14 +65,13 @@ const componentRows = components.map((component) => ({
 	version: getVersion(component.repo.replace("https://github.com/", "")),
 }));
 
-const isBrowserExtension = slug === "specio" || slug === "viden";
 const softwareApplicationLd = {
 	"@context": "https://schema.org",
 	"@type": "SoftwareApplication",
 	name: data.name,
 	description: data.summary,
-	applicationCategory: isBrowserExtension ? "BrowserApplication" : "DeveloperApplication",
-	operatingSystem: isBrowserExtension ? "Chrome" : "Linux",
+	applicationCategory: "DeveloperApplication",
+	operatingSystem: "Linux",
 	url: new URL(Astro.url.pathname, Astro.site).href,
 	...(version ? { softwareVersion: version } : {}),
 	offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },

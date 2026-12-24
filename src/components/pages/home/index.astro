@@ -28,8 +28,6 @@ const podup = t.projects.podup;
 const helmly = t.projects.helmly;
 const epistle = t.projects.epistle;
 const authcore = t.projects.authcore;
-const specio = t.projects.specio;
-const viden = t.projects.viden;
 
 const projectRow = (
 	c: string,
@@ -69,9 +67,7 @@ const tree = [
 	componentRow("│   └──", "helmly-agent", t.home.tree.helmlyAgent, helmly.components[0]),
 	projectRow("├──", "epistle", epistle),
 	componentRow("│   └──", "epistle-panel", t.home.tree.epistlePanel, epistle.components[0]),
-	projectRow("├──", "authcore", authcore),
-	projectRow("├──", "specio", specio),
-	projectRow("└──", "viden", viden),
+	projectRow("└──", "authcore", authcore),
 ];
 
 const banner = ` ██████╗ ██╗  ██╗   ██╗███╗   ██╗██████╗  ██████╗ ██████╗
