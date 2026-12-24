@@ -1,0 +1,211 @@
+import unittest
+from pathlib import Path
+
+import check_seo
+import fixture
+import pages
+
+
+def edited(name, old, new):
+    return {name: fixture.files()[name].replace(old, new)}
+
+
+def alternate(language, href):
+    return f'<link rel="alternate" hreflang="{language}" href="{href}">'
+
+
+def repeated(errors):
+    return [error for error in errors if "more than one alternate" in error]
+
+
+class Seo(unittest.TestCase):
+    def test_a_good_site_passes(self):
+        self.assertEqual(fixture.report(self, check_seo, {}), [])
+
+    def test_file_form_canonical_fails(self):
+        changes = edited(
+            "es.html",
+            'rel="canonical" href="https://glyndor.net/es"',
+            'rel="canonical" href="https://glyndor.net/es.html"',
+        )
+        self.assertEqual(len(fixture.report(self, check_seo, changes)), 1)
+
+    def test_alternate_without_target_fails(self):
+        changes = {"es.html": fixture.page("/es", "es", "/nope", "/es")}
+        self.assertTrue(any("does not exist" in e for e in fixture.report(self, check_seo, changes)))
+
+    def test_alternate_that_does_not_link_back_fails(self):
+        changes = {"es.html": fixture.page("/es", "es", "/es", "/es")}
+        self.assertTrue(any("does not link back" in e for e in fixture.report(self, check_seo, changes)))
+
+    def test_missing_not_found_page_fails(self):
+        self.assertEqual(fixture.report(self, check_seo, {"es/404.html": None}), ["es/404.html: missing"])
+
+    def test_indexable_not_found_page_fails(self):
+        changes = edited("404.html", 'content="noindex"', 'content="index, follow"')
+        self.assertEqual(len(fixture.report(self, check_seo, changes)), 1)
+
+    def test_structured_data_in_file_form_fails(self):
+        body = '<script type="application/ld+json">{"url":"https://glyndor.net/x.html"}</script>'
+        changes = {"es.html": fixture.page("/es", "es", "/", "/es", body)}
+        self.assertEqual(len(fixture.report(self, check_seo, changes)), 1)
+
+    def test_product_page_with_the_organisation_banner_fails(self):
+        image = '<meta property="og:image" content="https://glyndor.net/_astro/glyndor-net.x.webp">'
+        english, spanish = "/projects/podup", "/es/proyectos/podup"
+        changes = {
+            "projects/podup.html": fixture.page(english, "en", english, spanish, image),
+            "es/proyectos/podup.html": fixture.page(spanish, "es", english, spanish, image),
+        }
+        self.assertEqual(len(fixture.report(self, check_seo, changes)), 2)
+
+    def test_product_page_with_a_digit_in_its_slug_needs_the_banner(self):
+        image = '<meta property="og:image" content="https://glyndor.net/_astro/glyndor-net.x.webp">'
+        english, spanish = "/projects/podup2", "/es/proyectos/podup2"
+        changes = {
+            "projects/podup2.html": fixture.page(english, "en", english, spanish, image),
+            "es/proyectos/podup2.html": fixture.page(spanish, "es", english, spanish, image),
+        }
+        self.assertEqual(
+            fixture.report(self, check_seo, changes),
+            [
+                "es/proyectos/podup2.html: og:image is not the product banner",
+                "projects/podup2.html: og:image is not the product banner",
+            ],
+        )
+
+    def test_pages_that_are_not_products_keep_the_organisation_banner(self):
+        image = '<meta property="og:image" content="https://glyndor.net/_astro/glyndor-net.x.webp">'
+        rows = (
+            ("/projects", "projects.html", "en"),
+            ("/es/proyectos", "es/proyectos.html", "es"),
+            ("/blog/a2", "blog/a2.html", "en"),
+        )
+        for path, name, lang in rows:
+            with self.subTest(path=path):
+                changes = {name: fixture.page(path, lang, path, path, image)}
+                self.assertEqual(fixture.report(self, check_seo, changes), [])
+
+    def test_sitemap_entry_that_is_not_served_fails(self):
+        changes = {"sitemap-0.xml": fixture.sitemap("/gone")}
+        self.assertEqual(len(fixture.report(self, check_seo, changes)), 1)
+
+    def test_structured_data_that_is_an_array_passes(self):
+        body = '<script type="application/ld+json">[{"@type":"Organization"}]</script>'
+        changes = {"index.html": fixture.page("/", "en", "/", "/es", body)}
+        self.assertEqual(fixture.report(self, check_seo, changes), [])
+
+    def test_graph_with_another_url_fails(self):
+        body = (
+            '<script type="application/ld+json">'
+            '{"@graph":[{"@type":"BlogPosting","url":"https://glyndor.net/other"}]}'
+            "</script>"
+        )
+        changes = {"blog/a.html": fixture.page("/blog/a", "en", "/blog/a", "/blog/a", body)}
+        self.assertEqual(
+            fixture.report(self, check_seo, changes),
+            ["blog/a.html: structured data url is not the canonical URL"],
+        )
+
+    def test_structured_data_that_is_not_json_fails(self):
+        body = '<script type="application/ld+json">{"@type":"BlogPosting","datePublished":}</script>'
+        changes = {"index.html": fixture.page("/", "en", "/", "/es", body)}
+        self.assertEqual(
+            fixture.report(self, check_seo, changes),
+            ["index.html: structured data is not valid JSON"],
+        )
+
+    def test_structured_data_that_is_a_scalar_fails(self):
+        for value in ('"text"', "3"):
+            body = f'<script type="application/ld+json">{value}</script>'
+            changes = {"index.html": fixture.page("/", "en", "/", "/es", body)}
+            self.assertEqual(
+                fixture.report(self, check_seo, changes),
+                ["index.html: structured data is not valid JSON"],
+                value,
+            )
+
+    def test_repeated_hreflang_with_two_hrefs_fails(self):
+        body = alternate("es", "https://glyndor.net/es/other")
+        changes = {"es.html": fixture.page("/es", "es", "/", "/es", body)}
+        self.assertEqual(
+            repeated(fixture.report(self, check_seo, changes)),
+            ["es.html: more than one alternate for hreflang es"],
+        )
+
+    def test_repeated_hreflang_with_the_same_href_fails(self):
+        body = alternate("es", "https://glyndor.net/es")
+        changes = {"es.html": fixture.page("/es", "es", "/", "/es", body)}
+        self.assertEqual(
+            repeated(fixture.report(self, check_seo, changes)),
+            ["es.html: more than one alternate for hreflang es"],
+        )
+
+    def test_hreflang_in_two_cases_fails(self):
+        body = alternate("ES", "https://glyndor.net/es")
+        changes = {"es.html": fixture.page("/es", "es", "/", "/es", body)}
+        self.assertEqual(
+            repeated(fixture.report(self, check_seo, changes)),
+            ["es.html: more than one alternate for hreflang es"],
+        )
+
+    def test_one_alternate_of_each_language_passes(self):
+        self.assertEqual(repeated(fixture.report(self, check_seo, {})), [])
+
+    def test_a_sitemap_that_is_not_utf_8_does_not_stop_the_check(self):
+        dist = fixture.build(self, {"sitemap-1.xml": fixture.sitemap("/gone")})
+        Path(dist, "sitemap-0.xml").write_bytes(b"<urlset>\xff</urlset>")
+        self.assertCountEqual(
+            check_seo.check(dist, pages.load(dist)),
+            ["sitemap-0.xml: not valid UTF-8", "sitemap-1.xml: https://glyndor.net/gone is not served"],
+        )
+
+    def test_a_noindex_meta_under_another_robot_name_fails(self):
+        for name in ("googlebot", "bingbot", "googlebot-news", "slurp", "duckduckbot", "examplebot"):
+            with self.subTest(name=name):
+                body = f'<meta name="{name}" content="noindex">'
+                changes = {"index.html": fixture.page("/", "en", "/", "/es", body)}
+                self.assertEqual(
+                    fixture.report(self, check_seo, changes),
+                    [f"index.html: must not be noindex (meta name {name})"],
+                )
+
+    def test_noindex_or_none_in_robots_in_any_case_fails(self):
+        for content in ("NOINDEX, follow", "none"):
+            with self.subTest(content=content):
+                body = f'<meta name="robots" content="{content}">'
+                changes = {"index.html": fixture.page("/", "en", "/", "/es", body)}
+                self.assertEqual(
+                    fixture.report(self, check_seo, changes),
+                    ["index.html: must not be noindex (meta name robots)"],
+                )
+
+    def test_a_meta_that_is_not_a_robot_name_passes(self):
+        body = '<meta name="description" content="noindex pages are not listed">'
+        changes = {"index.html": fixture.page("/", "en", "/", "/es", body)}
+        self.assertEqual(fixture.report(self, check_seo, changes), [])
+
+    def test_sitemap_locations_that_are_not_canonical_fail(self):
+        locations = (
+            "http://glyndor.net/es",
+            "https://www.glyndor.net/es",
+            "https://glyndor.net:443/es",
+            "https://GLYNDOR.NET/es",
+            "https://glyndor.net/es?x=1",
+            "https://glyndor.net/es#a",
+        )
+        for location in locations:
+            with self.subTest(location=location):
+                changes = {"sitemap-0.xml": f"<urlset><url><loc>{location}</loc></url></urlset>"}
+                self.assertEqual(
+                    fixture.report(self, check_seo, changes),
+                    [f"sitemap-0.xml: <loc> is not this site's canonical address: {location}"],
+                )
+
+    def test_a_canonical_sitemap_location_passes(self):
+        changes = {"sitemap-0.xml": "<urlset><url><loc>https://glyndor.net/es</loc></url></urlset>"}
+        self.assertEqual(fixture.report(self, check_seo, changes), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
