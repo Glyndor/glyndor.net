@@ -47,7 +47,7 @@ const prompt = "guest@glyndor:~$";
 		<p class="rise anim-at-80 mt-2 pl-4 text-sm text-muted-foreground">
 			# {t.projectsIndex.subtitle}
 		</p>
-		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground/80">
+		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground">
 			total {projects.length}
 		</p>
 
@@ -59,7 +59,7 @@ const prompt = "guest@glyndor:~$";
 							href={localizePath(`/projects/${project.key}`, locale)}
 							class="group grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 px-2 py-6 transition-colors hover:bg-accent-soft sm:grid-cols-[1.5rem_9rem_1fr_auto]"
 						>
-							<span class="text-muted-foreground/60">{project.index}</span>
+							<span class="text-muted-foreground">{project.index}</span>
 							<span class="flex items-center gap-2 font-semibold text-foreground group-hover:text-accent">
 								<span
 									class={cn(
@@ -69,7 +69,7 @@ const prompt = "guest@glyndor:~$";
 								/>
 								{project.key}/
 							</span>
-							<span class="col-span-2 text-muted-foreground sm:col-span-1">{project.tagline}</span>
+							<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">{project.tagline}</span>
 							<span class="hidden self-center whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-accent sm:inline">
 								{t.statuses[project.status]}
 								{project.version && (
@@ -88,7 +88,7 @@ const prompt = "guest@glyndor:~$";
 										href={localizePath(`/projects/${c.name}`, locale)}
 										class="group grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 py-3 pr-2 pl-8 transition-colors hover:bg-accent-soft sm:grid-cols-[1.5rem_9rem_1fr_auto]"
 									>
-										<span class="whitespace-pre text-muted-foreground/40">└──</span>
+										<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">└──</span>
 										<span class="flex items-center gap-2 text-muted-foreground group-hover:text-accent">
 											{c.status && (
 												<span
@@ -100,7 +100,7 @@ const prompt = "guest@glyndor:~$";
 											)}
 											{c.name}
 										</span>
-										<span class="col-span-2 text-muted-foreground/80 sm:col-span-1">
+										<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
 											{c.description}
 										</span>
 										<span class="hidden self-center whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-accent sm:inline">
@@ -125,11 +125,11 @@ const prompt = "guest@glyndor:~$";
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls -l ~/showcase</span>
 		</h2>
-		<p class="rise anim-at-260 mt-2 pl-4 text-xs text-muted-foreground/80">
+		<p class="rise anim-at-260 mt-2 pl-4 text-xs text-muted-foreground">
 			# {t.home.showcase.heading.toLowerCase()}
 		</p>
 
-		<div class="rise anim-at-300 mt-4 border-y border-border-strong px-2 py-6 text-sm text-muted-foreground/80">
+		<div class="rise anim-at-300 mt-4 border-y border-border-strong px-2 py-6 text-sm text-muted-foreground">
 			total 0 — {t.home.showcase.subheading}
 		</div>
 	</div>

@@ -85,7 +85,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		<pre aria-hidden="true" class="ascii">{banner}</pre>
 	</div>
 	<p class="rise anim-at-60 mt-3 text-muted-foreground">
-		<span class="text-muted-foreground/60">//</span>
+		<span class="text-muted-foreground">//</span>
 		<span class="ml-2">{t.footer.tagline}</span>
 	</p>
 
@@ -133,7 +133,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 						href={row.href}
 						class="group grid grid-cols-[auto_1fr] items-center gap-x-2 py-1 hover:bg-accent-soft sm:grid-cols-[5.5rem_11rem_1fr_auto]"
 					>
-						<span class="whitespace-pre text-muted-foreground/50">{row.c} </span>
+						<span class="whitespace-pre text-muted-foreground">{row.c} </span>
 						<span
 							class={
 								row.component
@@ -151,7 +151,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 							)}
 							{row.name}
 						</span>
-						<span class="col-span-2 truncate text-muted-foreground/80 sm:col-span-1">
+						<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
 							{row.desc}
 						</span>
 						{row.status && (
@@ -174,30 +174,30 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		<!-- final prompt + actions -->
 		<p class="stream anim-at-1700 pt-7">
 			<span class="text-accent">{prompt}</span>
-			<span class="ml-2 text-muted-foreground/80"># {t.home.console.hint}</span>
+			<span class="ml-2 text-muted-foreground"># {t.home.console.hint}</span>
 			<span class="caret" aria-hidden="true"></span>
 		</p>
 
 		<div class="stream anim-at-1800 flex flex-col gap-1 pt-2 sm:flex-row sm:gap-8">
 			<a
 				href={localizePath("/projects", locale)}
-				class="group glitch-hover text-signal-green transition-colors hover:text-accent"
+				class="group glitch-hover py-px text-signal-green transition-colors hover:text-accent"
 			>
 				<span class="text-signal-green">$</span> ./explore --projects
-				<span class="text-muted-foreground/50 transition-colors group-hover:text-accent"
+				<span class="text-muted-foreground transition-colors group-hover:text-accent"
 					>→</span
 				>
 			</a>
 			<a
 				href="https://github.com/Glyndor"
 				target="_blank" rel="noopener"
-				class="group glitch-hover text-muted-foreground transition-colors hover:text-foreground"
+				class="group glitch-hover py-px text-muted-foreground transition-colors hover:text-foreground"
 			>
-				<span class="text-muted-foreground/70">$</span> git clone github.com/Glyndor
+				<span class="text-muted-foreground">$</span> git clone github.com/Glyndor
 			</a>
 			<a
 				href={localizePath("/support", locale)}
-				class="group glitch-hover text-signal-amber transition-colors hover:text-accent"
+				class="group glitch-hover py-px text-signal-amber transition-colors hover:text-accent"
 			>
 				<span class="text-signal-amber">$</span> glyndor support{" "}
 				<span class="transition-colors group-hover:text-accent">♥</span>
@@ -212,7 +212,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 			<span class="ml-2 text-foreground">systemctl list-units --type=service glyndor-*</span>
 		</p>
 		<div class="mt-3 space-y-1">
-			<p class="text-muted-foreground/80"># {t.home.showcase.heading}</p>
+			<p class="text-muted-foreground"># {t.home.showcase.heading}</p>
 			<p class="max-w-2xl text-muted-foreground">{t.home.showcase.subheading}</p>
 			<p class="flicker-alert pt-2 text-signal-red">0 loaded units listed.</p>
 		</div>

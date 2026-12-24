@@ -80,9 +80,9 @@ const softwareApplicationLd = {
 	<!-- back -->
 	<a
 		href={localizePath("/projects", locale)}
-		class="rise group inline-block text-muted-foreground transition-colors hover:text-foreground"
+		class="rise group inline-block py-px text-muted-foreground transition-colors hover:text-foreground"
 	>
-		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground/80"
+		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground"
 			># {t.common.backToProjects}</span
 		>
 	</a>
@@ -102,16 +102,16 @@ const softwareApplicationLd = {
 				)}
 			/>
 			{t.statuses[data.status]}
-			{version && <span class="font-semibold text-accent">· {version}</span>}
+			{version && <span class="min-w-0 wrap-anywhere font-semibold text-accent">· {version}</span>}
 		</p>
 		<h1 class="mt-3 text-3xl font-semibold sm:text-4xl">
-			<span class="text-muted-foreground/40">~/</span>{data.name}
+			<span class="text-muted-foreground/40" aria-hidden="true">~/</span>{data.name}
 		</h1>
 		<p class="mt-2 text-lg text-muted-foreground">{data.tagline}</p>
-		{scope && <p class="mt-1 text-sm text-muted-foreground/80"># {scope}</p>}
+		{scope && <p class="mt-1 text-sm text-muted-foreground"># {scope}</p>}
 		{
 			componentOf && (
-				<p class="mt-1 text-sm text-muted-foreground/80">
+				<p class="mt-1 text-sm text-muted-foreground">
 					# {t.common.componentOf}{" "}
 					<a
 						href={localizePath(`/projects/${componentOf.slug}`, locale)}
@@ -148,14 +148,14 @@ const softwareApplicationLd = {
 			{
 				platformHost && (
 					<div class="flex gap-3">
-						<dt class="w-24 shrink-0 text-muted-foreground/80">{t.common.platform}</dt>
-						<dd class="text-accent">{platformHost}</dd>
+						<dt class="w-24 shrink-0 text-muted-foreground">{t.common.platform}</dt>
+						<dd class="min-w-0 wrap-anywhere text-accent">{platformHost}</dd>
 					</div>
 				)
 			}
 			<div class="flex gap-3">
-				<dt class="w-24 shrink-0 text-muted-foreground/80">repo</dt>
-				<dd class="text-foreground">{repoPath}</dd>
+				<dt class="w-24 shrink-0 text-muted-foreground">repo</dt>
+				<dd class="min-w-0 wrap-anywhere text-foreground">{repoPath}</dd>
 			</div>
 		</dl>
 	</div>
@@ -167,10 +167,10 @@ const softwareApplicationLd = {
 				<a
 					href={url}
 					target="_blank" rel="noopener"
-					class="group text-foreground transition-colors hover:text-accent"
+					class="group py-px text-foreground transition-colors hover:text-accent"
 				>
 					<span class="text-accent">$</span> open {platformHost}
-					<span class="text-muted-foreground/50 transition-colors group-hover:text-accent">
+					<span class="text-muted-foreground transition-colors group-hover:text-accent">
 						↗
 					</span>
 				</a>
@@ -179,7 +179,7 @@ const softwareApplicationLd = {
 		<a
 			href={data.repo}
 			target="_blank" rel="noopener"
-			class="group text-muted-foreground transition-colors hover:text-foreground"
+			class="group py-px text-muted-foreground transition-colors hover:text-foreground"
 		>
 			<span class="text-accent">$</span> git clone github.com/{repoPath}
 		</a>

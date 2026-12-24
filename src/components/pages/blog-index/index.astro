@@ -43,7 +43,7 @@ const filterHref = (project: string | null) =>
 		<p class="rise anim-at-80 mt-2 pl-4 text-sm text-muted-foreground">
 			# {t.blog.subtitle}
 		</p>
-		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground/80">
+		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground">
 			total {page.total}
 		</p>
 
@@ -101,15 +101,15 @@ const filterHref = (project: string | null) =>
 							) : (
 								<span class="hidden size-14 border border-border-strong bg-card/50 sm:block" />
 							)}
-							<span class="whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground/70">
+							<span class="whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground">
 								{dateFormatter.format(post.data.date)}
 							</span>
-							<span class="col-span-2 sm:col-span-1">
+							<span class="col-span-2 min-w-0 wrap-anywhere sm:col-span-1">
 								<span class="font-semibold text-foreground group-hover:text-accent">
 									{post.data.title}
 								</span>
 								{post.data.project && (
-									<span class="ml-2 whitespace-nowrap text-xs text-muted-foreground/60">
+									<span class="ml-2 whitespace-nowrap text-xs text-muted-foreground">
 										#{post.data.project}
 									</span>
 								)}
