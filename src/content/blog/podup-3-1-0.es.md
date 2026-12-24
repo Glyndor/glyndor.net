@@ -19,4 +19,4 @@ El resto de este release es endurecimiento de CI y de tests.
 
 Changelog completo: [v3.0.2...v3.1.0](https://github.com/Glyndor/podup/compare/v3.0.2...v3.1.0).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

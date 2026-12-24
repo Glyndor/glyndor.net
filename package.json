@@ -10,7 +10,7 @@
 		"build": "astro build",
 		"preview": "astro preview",
 		"check": "astro check",
-		"test": "astro check",
+		"test": "bun test src",
 		"lint": "biome check .",
 		"format": "biome format --write .",
 		"astro": "astro"

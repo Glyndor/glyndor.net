@@ -1,0 +1,19 @@
+---
+import InstallMethods from "@/components/install-methods/index.astro";
+import type { InstallMethod } from "@/data/install";
+
+interface Props {
+	install: InstallMethod[];
+	prompt: string;
+}
+
+const { install, prompt } = Astro.props;
+---
+
+	<div class="rise mt-10" style="animation-delay:200ms">
+		<p>
+			<span class="text-accent">{prompt}</span>
+			<span class="ml-2 text-foreground">cat ./install</span>
+		</p>
+		<InstallMethods methods={install} />
+	</div>
