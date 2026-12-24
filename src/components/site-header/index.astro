@@ -32,7 +32,7 @@ function isActive(path: string): boolean {
 		<!-- session segment (tmux-style, inverse video) -->
 		<a
 			href={localizePath("/", locale)}
-			class="group flex shrink-0 items-center gap-2 bg-accent px-3 text-accent-foreground sm:px-4"
+			class="group flex shrink-0 items-center gap-2 bg-accent px-3 text-accent-foreground hover:bg-accent/90 focus-visible:-outline-offset-2 focus-visible:outline-accent-foreground sm:px-4"
 		>
 			<Image
 				src={logo}
@@ -42,12 +42,12 @@ function isActive(path: string): boolean {
 				loading="eager"
 				class="size-5"
 			/>
-			<span class="font-semibold tracking-tight">{t.site.name}</span>
+			<span class="sr-only font-semibold tracking-tight md:not-sr-only">{t.site.name}</span>
 		</a>
-		<span class="hidden items-center pl-2 text-accent sm:flex">:~$</span>
+		<span class="hidden items-center pl-2 text-accent md:flex">:~$</span>
 
 		<!-- windows -->
-		<nav class="ml-3 flex items-stretch gap-x-1">
+		<nav class="ml-3 flex items-stretch gap-x-1 md:gap-x-0.5">
 			{
 				links.map((link, index) => {
 					const active = isActive(link.path);
@@ -56,14 +56,14 @@ function isActive(path: string): boolean {
 							href={localizePath(link.path, locale)}
 							aria-current={active ? "page" : undefined}
 							class={cn(
-								"flex items-center px-2 transition-colors sm:px-4",
+								"flex items-center px-2 transition-colors focus-visible:-outline-offset-2 sm:px-4 md:max-lg:px-3",
 								active
-									? "bg-accent-soft text-accent"
+									? "bg-accent-soft text-accent hover:underline underline-offset-4"
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							<span class="text-muted-foreground/80">{index}:</span>
-							<span class="sr-only sm:not-sr-only sm:ml-1 sm:lowercase">{link.label}</span>
+							<span>{index}:</span>
+							<span class="sr-only md:not-sr-only md:ml-1 md:lowercase">{link.label}</span>
 							{active && <span class="ml-1 text-accent">*</span>}
 						</a>
 					);
@@ -72,12 +72,12 @@ function isActive(path: string): boolean {
 		</nav>
 
 		<!-- right status segment -->
-		<div class="ml-auto flex items-center gap-3 px-3 sm:gap-4 sm:px-4">
+		<div class="ml-auto flex items-center gap-2 px-3 sm:gap-4 sm:px-4">
 			<a
 				href="https://github.com/Glyndor"
 				target="_blank" rel="noopener"
 				aria-label={t.nav.github}
-				class="text-muted-foreground transition-colors hover:text-foreground"
+				class="inline-flex size-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
 			>
 				<GithubIcon class="size-5" />
 			</a>

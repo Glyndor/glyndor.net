@@ -34,13 +34,13 @@ const single = methods.length === 1;
 						>
 							<span class="flex items-center gap-1.5 text-xs">
 								{Icon ? (
-									<Icon class="size-3.5" />
+									<Icon class="size-3.5 shrink-0" />
 								) : (
 									<span class="font-semibold text-accent">Go</span>
 								)}
 								{method.platform}
 							</span>
-							<span class="text-[10px] uppercase tracking-wider text-muted-foreground/60">
+							<span class="text-[10px] uppercase tracking-wider text-muted-foreground">
 								{method.label}
 							</span>
 						</button>
@@ -63,12 +63,12 @@ const single = methods.length === 1;
 						{single && (
 							<div class="flex items-center gap-2 border-b border-border-strong bg-card/50 px-3 py-1.5 text-xs text-muted-foreground">
 								{Icon ? (
-									<Icon class="size-3.5" />
+									<Icon class="size-3.5 shrink-0" />
 								) : (
 									<span class="font-semibold text-accent">Go</span>
 								)}
-								<span class="text-foreground">{method.platform}</span>
-								<span class="uppercase tracking-wider text-muted-foreground/60">
+								<span class="min-w-0 wrap-anywhere text-foreground">{method.platform}</span>
+								<span class="min-w-0 wrap-anywhere uppercase tracking-wider text-muted-foreground">
 									· {method.label}
 								</span>
 							</div>

@@ -53,11 +53,11 @@ const prompt = "guest@glyndor:~$";
 			target="_blank" rel="noopener"
 			class="group mt-2 grid grid-cols-[auto_1fr] gap-x-2 hover:bg-accent-soft sm:grid-cols-[auto_8rem_1fr_auto]"
 		>
-			<span class="whitespace-pre text-muted-foreground/50">└── </span>
+			<span class="whitespace-pre text-muted-foreground">└── </span>
 			<span class="font-semibold text-foreground group-hover:text-accent">
 				{s.sponsors.label}/
 			</span>
-			<span class="col-span-2 text-muted-foreground/80 sm:col-span-1">
+			<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
 				{s.sponsors.description}
 			</span>
 			<span class="hidden whitespace-nowrap text-xs text-muted-foreground transition-colors group-hover:text-accent sm:inline">
@@ -74,8 +74,8 @@ const prompt = "guest@glyndor:~$";
 			class="group text-foreground transition-colors hover:text-accent"
 		>
 			<span class="text-accent">$</span> open {host}
-			<span class="text-muted-foreground/50 transition-colors group-hover:text-accent">↗</span>
+			<span class="text-muted-foreground transition-colors group-hover:text-accent">↗</span>
 		</a>
-		<p class="mt-4 text-muted-foreground/80"># {s.thanks}</p>
+		<p class="mt-4 text-muted-foreground"># {s.thanks}</p>
 	</div>
 </section>

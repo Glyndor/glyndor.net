@@ -65,9 +65,9 @@ const blogPostingLd = {
 <article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
 	<a
 		href={localizePath("/blog", locale)}
-		class="rise group inline-block text-muted-foreground transition-colors hover:text-foreground"
+		class="rise group inline-block py-px text-muted-foreground transition-colors hover:text-foreground"
 	>
-		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground/80"
+		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground"
 			># {t.blog.backToBlog}</span
 		>
 	</a>
@@ -91,7 +91,7 @@ const blogPostingLd = {
 			{
 				entry.data.project && (
 					<>
-						<span class="text-muted-foreground/50">·</span>
+						<span class="text-muted-foreground">·</span>
 						{t.blog.relatedProject}{" "}
 						<a
 							href={localizePath(`/projects/${entry.data.project}`, locale)}

@@ -22,7 +22,7 @@
 
 	--accent: oklch(0.83 0.13 207);
 	--accent-foreground: oklch(0.15 0.03 230);
-	--accent-soft: oklch(0.83 0.13 207 / 12%);
+	--accent-soft: oklch(0.83 0.13 207 / 10%);
 
 	--signal-amber: oklch(0.82 0.16 75);
 	--signal-green: oklch(0.84 0.18 145);
@@ -78,6 +78,8 @@
 	body {
 		@apply bg-background text-foreground font-mono antialiased;
 		font-variant-ligatures: contextual;
+		/* A long unbroken word breaks inside its line instead of leaving its box. */
+		overflow-wrap: anywhere;
 	}
 
 	::selection {
@@ -88,6 +90,13 @@
 	:focus-visible {
 		outline: 1px solid var(--accent);
 		outline-offset: 2px;
+	}
+
+	/* A long word wraps instead of being clipped by the page. */
+	h1,
+	h2,
+	h3 {
+		overflow-wrap: anywhere;
 	}
 }
 

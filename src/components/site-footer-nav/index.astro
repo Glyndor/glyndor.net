@@ -33,7 +33,7 @@ const projectRows = [
 					{t.site.name}<span class="text-accent">:~$</span>
 				</p>
 				<p class="mt-3 max-w-xs text-muted-foreground"># {t.footer.tagline}</p>
-				<p class="mt-1 text-muted-foreground/80"># {t.footer.madeWith}</p>
+				<p class="mt-1 text-muted-foreground"># {t.footer.madeWith}</p>
 			</div>
 
 			<!-- projects/ -->
@@ -43,12 +43,12 @@ const projectRows = [
 					{
 						projectRows.map((row, i) => (
 							<li class="flex gap-2">
-								<span class="whitespace-pre text-muted-foreground/40">
+								<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">
 									{i === projectRows.length - 1 ? "└──" : "├──"}
 								</span>
 								<a
 									href={row.href}
-									class="text-muted-foreground transition-colors hover:text-accent"
+									class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
 								>
 									{row.name}
 								</a>
@@ -63,31 +63,31 @@ const projectRows = [
 				<p class="text-muted-foreground">{t.footer.sections.resources.toLowerCase()}/</p>
 				<ul class="mt-2 space-y-1">
 					<li class="flex gap-2">
-						<span class="whitespace-pre text-muted-foreground/40">├──</span>
+						<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">├──</span>
 						<a
 							href={localizePath("/blog", locale)}
-							class="text-muted-foreground transition-colors hover:text-accent"
+							class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
 						>
 							{t.nav.blog.toLowerCase()}
 						</a>
 					</li>
 					<li class="flex gap-2">
-						<span class="whitespace-pre text-muted-foreground/40">├──</span>
+						<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">├──</span>
 						<a
 							href={localizePath("/support", locale)}
-							class="text-muted-foreground transition-colors hover:text-accent"
+							class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
 						>
 							{t.nav.support.toLowerCase()}
 						</a>
 					</li>
 					<li class="flex gap-2">
-						<span class="whitespace-pre text-muted-foreground/40">└──</span>
+						<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">└──</span>
 						<a
 							href="https://github.com/Glyndor"
 							target="_blank" rel="noopener"
 							class="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-accent"
 						>
-							<GithubIcon class="size-3.5" />
+							<GithubIcon class="size-3.5 shrink-0" />
 							{t.footer.links.github}
 						</a>
 					</li>

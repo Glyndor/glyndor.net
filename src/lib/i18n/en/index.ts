@@ -91,6 +91,12 @@ export const en = {
 		page: "Page",
 		pageOfSeparator: "of",
 	},
+	notFound: {
+		title: "Page not found",
+		message: "The address does not match any page on this site.",
+		home: "Back to the home page",
+		projects: "Browse the projects",
+	},
 	statuses: {
 		inDevelopment: "In development",
 		released: "Released",

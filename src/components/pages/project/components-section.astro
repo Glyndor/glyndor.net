@@ -32,7 +32,7 @@ const { componentRows, locale, prompt, t } = Astro.props;
 				href={localizePath(`/projects/${component.name}`, locale)}
 				class="group grid grid-cols-[auto_1fr] items-center gap-x-2 hover:bg-accent-soft sm:grid-cols-[auto_9rem_1fr_auto]"
 			>
-				<span class="whitespace-pre text-muted-foreground/50">
+				<span class="whitespace-pre text-muted-foreground">
 					{i === componentRows.length - 1 ? "└──" : "├──"}{" "}
 				</span>
 				<span class="flex items-center font-semibold text-foreground group-hover:text-accent">
@@ -46,7 +46,7 @@ const { componentRows, locale, prompt, t } = Astro.props;
 					)}
 					{component.name}
 				</span>
-				<span class="col-span-2 text-muted-foreground/80 sm:col-span-1">
+				<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
 					{component.description}
 				</span>
 				<span class="hidden whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground sm:inline">
