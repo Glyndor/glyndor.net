@@ -14,10 +14,12 @@ V_NEW=$'{\n\t"Glyndor/podup": "v3.4.2"\n}'
 V_TWO=$'{\n\t"Glyndor/podup": "v3.4.1",\n\t"Glyndor/epistle": "v0.3.4"\n}'
 V_BRANCH=$'{\n\t"Glyndor/podup": "v3.4.0"\n}'
 
-# The stand-in gh: first on PATH, logs every call (arguments, and stdin as one
-# base64 line when --input is used), answers from the case's answer files, and
-# exits 1 for a route with no answer or with a .fail marker. A .sleep marker
-# replaces the stand-in by sleep, so the timeout of the script ends it.
+# The stand-in gh: first on PATH, logs every call (arguments; a body= field when the
+# GraphQL body is a commit or an auto-merge request; stdin as one base64 line when --input is used),
+# and answers from the case's answer files. A -f or -F field makes the call a POST, as gh
+# does. A route with no answer is logged as UNPREPARED and fails the case loudly; a
+# .notfound marker answers HTTP 404 for a route with no answer; a .fail marker answers
+# HTTP 500. A .sleep marker replaces the stand-in by sleep, so the timeout ends it.
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -35,22 +37,31 @@ while [ "$i" -lt "${#args[@]}" ]; do
 	-X | --method) i=$((i + 1)); method="${args[$i]}" ;;
 	--jq) i=$((i + 1)); jqf="${args[$i]}" ;;
 	--input) i=$((i + 1)); input=1 ;;
-	-f | -F) i=$((i + 1)) ;;
+	-f | -F) i=$((i + 1)); method=POST ;;
 	-*) ;;
 	*) if [ -z "$route" ] && [ "$i" -gt 0 ]; then route="$a"; fi ;;
 	esac
 	i=$((i + 1))
 done
+body=""
+kind=""
 if [ "$input" -eq 1 ]; then
 	method=POST
+	body="$(cat)"
+	kind=other
+	case "$body" in
+	*CreateCommitOnBranchInput*) kind=commit ;;
+	*EnablePullRequestAutoMergeInput*) kind=automerge; route=graphql-automerge ;;
+	esac
 fi
 {
 	printf 'CALL'
 	printf '\t%s' "$@"
+	[ -z "$kind" ] || printf '\tbody=%s' "$kind"
 	printf '\n'
 } >>"$dir/log"
 if [ "$input" -eq 1 ]; then
-	printf 'IN\t%s\n' "$(cat | base64 -w0)" >>"$dir/log"
+	printf 'IN\t%s\n' "$(printf '%s' "$body" | base64 -w0)" >>"$dir/log"
 fi
 key="$(printf '%s %s' "$method" "$route" | tr -c 'A-Za-z0-9' '_')"
 ans="$dir/answers/$key"
@@ -61,8 +72,13 @@ if [ -e "$ans.fail" ]; then
 	printf 'gh: Server Error (HTTP 500)\n' >&2
 	exit 1
 fi
+if [ ! -e "$ans" ] && [ -e "$ans.notfound" ]; then
+	printf 'stand-in: %s does not exist\ngh: Not Found (HTTP 404)\n' "$key" >&2
+	exit 1
+fi
 if [ ! -e "$ans" ]; then
-	printf 'stand-in: no answer for %s\ngh: Not Found (HTTP 404)\n' "$key" >&2
+	printf 'UNPREPARED\t%s\n' "$key" >>"$dir/log"
+	printf 'stand-in: no answer prepared for %s\n' "$key" >&2
 	exit 1
 fi
 if [ -n "$jqf" ]; then
@@ -116,12 +132,17 @@ run_script() {
 	shift
 	RC=0
 	OUT="$(cd "$CASE" && env -i PATH="$WORK/bin:$PATH" GH_STUB_DIR="$CASE" GH_TOKEN="$TOKEN" \
-		FILE=src/data/versions.json REPO=Glyndor/glyndor.net "$@" bash "$SCRIPT" "$cmd" 2>&1)" || RC=$?
+		FILE=src/data/versions.json REPO=Glyndor/glyndor.net GITHUB_RUN_ID=7 GITHUB_RUN_ATTEMPT=1 \
+		"$@" bash "$SCRIPT" "$cmd" 2>&1)" || RC=$?
 }
 
 # expect NAME WANT_RC NEEDLE: the run exited WANT_RC and printed NEEDLE, never the token
 expect() {
-	if [ "$RC" -ne "$2" ]; then
+	if [ -e "$CASE/log" ] && grep -qF 'UNPREPARED' "$CASE/log"; then
+		fail "$1" "a route was called with no prepared answer (see UNPREPARED in the stand-in log)"
+	elif [ -e "$CASE/log" ] && grep -qF -e DELETE -e updateRef "$CASE/log"; then
+		fail "$1" "a DELETE or an updateRef was issued"
+	elif [ "$RC" -ne "$2" ]; then
 		fail "$1" "exit $RC, expected $2; output: $OUT"
 	elif [[ "$OUT" != *"$3"* ]]; then
 		fail "$1" "output lacks '$3'; output: $OUT"
@@ -175,7 +196,20 @@ lines() {
 # writes: the write calls (method and route) and the GraphQL calls of the case, in order
 writes() {
 	[ -e "$CASE/log" ] || return 0
-	awk -F'\t' '$1 == "CALL" { for (i = 2; i <= NF; i++) { if ($i == "-X" || $i == "--method") { print $(i + 1), $(i + 2); break } if ($i == "graphql") { print "graphql"; break } if ($i == "-f" || $i == "-F") { print "POST", $(i + 2); break } } }' "$CASE/log"
+	awk -F'\t' '$1 == "CALL" {
+		route = ""; method = ""; isgql = 0; hasf = 0
+		for (i = 3; i <= NF; i++) {
+			if ($i == "-X" || $i == "--method") { method = $(i + 1); i++; continue }
+			if ($i == "--jq") { i++; continue }
+			if ($i == "--input") { isgql = 1; i++; continue }
+			if ($i == "-f" || $i == "-F") { hasf = 1; i++; continue }
+			if ($i ~ /^-/) continue
+			if (route == "") route = $i
+		}
+		if (isgql) print ($NF == "body=automerge" ? "automerge" : "graphql")
+		else if (method != "") print method, route
+		else if (hasf) print "POST", route
+	}' "$CASE/log"
 }
 
 seq_is() {
@@ -198,10 +232,23 @@ log_has() {
 	[ -e "$CASE/log" ] && grep -qF -- "$1" "$CASE/log"
 }
 
-# commit_body: the decoded GraphQL request of the case, in body.json
-commit_body() {
+# body_of KIND OUTFILE: the decoded GraphQL request of the case's last call of KIND
+# (commit or automerge), written to OUTFILE
+body_of() {
 	[ -e "$CASE/log" ] || return 0
-	awk -F'\t' '$1 == "IN" { print $2 }' "$CASE/log" | base64 -d >"$CASE/body.json" 2>/dev/null || true
+	awk -F'\t' -v k="body=$1" '$1 == "CALL" { on = ($NF == k) } $1 == "IN" && on { last = $2 } END { print last }' "$CASE/log" |
+		base64 -d >"$2" 2>/dev/null || true
+}
+
+# commit_body: the commit request of the case, in body.json
+commit_body() {
+	body_of commit "$CASE/body.json"
+}
+
+# auto_is PATH VALUE: the auto-merge request of the case holds VALUE at the jq PATH
+auto_is() {
+	body_of automerge "$CASE/auto.json"
+	[ "$(jq -r "$1" "$CASE/auto.json" 2>/dev/null)" = "$2" ]
 }
 
 # field_is PATH VALUE: the request body holds VALUE at the jq PATH
@@ -216,32 +263,57 @@ contents_match() {
 	cmp -s -- "$CASE/decoded" "$CASE/src/data/versions.json"
 }
 
+# BR: the branch of the run the cases simulate (GITHUB_RUN_ID=7, GITHUB_RUN_ATTEMPT=1)
+BR="chore/version-bump-7-1"
+
 # propose_case NAME BASE_TEXT FILE_TEXT: base copy BASE_TEXT, the tree holds FILE_TEXT,
-# no open proposal and no branch
+# no open proposal; every write of a new proposal is answered
 propose_case() {
 	new_case "$1"
 	put "$CASE/src/data/versions.json" "$3"
 	put "$CASE/base" "$2"
 	answer GET "$RP/git/ref/heads/develop" "{\"object\":{\"sha\":\"$BASE_SHA\"}}"
 	answer GET "$RP/contents/src/data/versions.json?ref=$BASE_SHA" "$(content_json "$CASE/base")"
-	answer GET "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump" '[]'
 	answer GET 'users/glyndor-net-bot%5Bbot%5D' '{"id":373168152}'
-	answer POST graphql "{\"data\":{\"createCommitOnBranch\":{\"commit\":{\"oid\":\"$OID\"}}}}"
+	answer GET "$RP/pulls?state=open&base=develop&per_page=100" '[]'
 	answer POST "$RP/git/refs" '{}'
-	answer DELETE "$RP/git/refs/heads/chore/version-bump" ''
-	answer POST "$RP/pulls" '{"number":7}'
+	answer POST graphql "{\"data\":{\"createCommitOnBranch\":{\"commit\":{\"oid\":\"$OID\"}}}}"
+	answer POST "$RP/pulls" '{"number":7,"node_id":"PR_kwDOA"}'
 	answer POST "$RP/issues/7/labels" '[]'
+	compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+	answer POST graphql-automerge '{"data":{"enablePullRequestAutoMerge":{"pullRequest":{"id":"PR_kwDOA"}}}}'
 }
 
-# open_proposal TEXT: an open proposal #7 whose branch holds TEXT
-open_proposal() {
-	answer GET "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump" '[{"number":7}]'
-	answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_SHA\"}}"
-	put "$CASE/branch" "$1"
-	answer GET "$RP/contents/src/data/versions.json?ref=$BR_SHA" "$(content_json "$CASE/branch")"
+# pr_json NUMBER BRANCH FULL_NAME USER_ID HEAD_SHA AUTO_ON: one open pull request, as listed
+pr_json() {
+	jq -cn --argjson n "$1" --arg ref "$2" --arg full "$3" --argjson uid "$4" --arg h "$5" --argjson auto "$6" \
+		'{number: $n, node_id: "PR_kwDOA", user: {id: $uid}, head: {ref: $ref, sha: $h, repo: {full_name: $full}}, auto_merge: (if $auto then {enabled_at: "2026-12-24T00:00:00Z"} else null end)}'
 }
 
-# commit_answer SHA AUTHOR_ID VERIFIED: the commits API answers for SHA
+# open_prs ENTRY...: the open-proposal list answers with the given pr_json entries
+open_prs() {
+	local IFS=,
+	answer GET "$RP/pulls?state=open&base=develop&per_page=100" "[$*]"
+}
+
+# update_case NAME BRANCH_TEXT AUTO: a case whose open proposal #7 is the job's own, its branch
+# at BR_OLD_SHA holding BRANCH_TEXT (AUTO: true when auto-merge is already on)
+update_case() {
+	propose_case "$1" "$V_OLD" "$V_NEW"
+	open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" "${3:-false}")"
+	put "$CASE/branch" "$2"
+	answer GET "$RP/contents/src/data/versions.json?ref=$BR_OLD_SHA" "$(content_json "$CASE/branch")"
+}
+
+# compare_answer BRANCH AUTHOR_JSON COMMITTER_JSON VERIFIED_JSON REASON_JSON TOTAL FILES_JSON:
+# the compare API answers for BRANCH with one commit of these fields and the given files
+compare_answer() {
+	answer GET "$RP/compare/develop...$1" "$(jq -cn --argjson a "$2" --argjson c "$3" --argjson v "$4" \
+		--argjson r "$5" --argjson t "$6" --argjson f "$7" \
+		'{total_commits: $t, commits: [{author: {id: $a}, committer: {id: $c}, commit: {verification: {verified: $v, reason: $r}}}], files: ($f | map({filename: .}))}')"
+}
+
+# commit_answer SHA AUTHOR_ID VERIFIED: the commits API answers for SHA (stale-branch helper)
 commit_answer() {
 	answer GET "$RP/commits/$1" "{\"author\":{\"id\":$2},\"commit\":{\"verification\":{\"verified\":$3}}}"
 }

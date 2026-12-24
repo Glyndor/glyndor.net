@@ -5,33 +5,54 @@
 #                            Glyndor repository it lists. Reads only, with GH_TOKEN. One
 #                            "<repo>: <old> -> <new>" line per change; changed=0 or
 #                            changed=1 is appended to GITHUB_OUTPUT when that is set.
-#   version-bump.sh propose  opens or updates ONE pull request against BASE that carries
-#                            FILE as it is in the working tree. The commit goes through
-#                            the API, so GitHub signs it and no git credential is stored.
+#   version-bump.sh propose  opens or updates the one pull request of this job against BASE
+#                            so that it carries FILE as it is in the working tree, as the
+#                            site's app (GH_TOKEN). Each run works on its own branch,
+#                            chore/version-bump-<run id>-<attempt>; the job never deletes or
+#                            force-moves a ref. The commits go through the API, so GitHub
+#                            signs them. When the pull request holds only the job's commits
+#                            and FILE, auto-merge is enabled for exactly that head.
 #
 # The token (GH_TOKEN) is never printed: no command here traces or echoes it, and the
 # errors name the step that failed, never a response body.
 #
-# Time budget: every call is capped at API_TIMEOUT seconds and runs one after the
-# other. sync makes one call per repository (N); propose makes at most 11 calls (the base
-# ref, the base copy, the open-proposal query, the branch probe, the commit read of a
-# stale branch or of an open head, the bot id, the delete, the ref, the GraphQL commit,
-# the pull request, the label). The job's timeout (10 minutes) therefore holds while
-# (N + 11) * API_TIMEOUT < 600: with API_TIMEOUT=10 the workflow sets, that is N < 49;
-# the 6 repositories today take 170 s.
+# A commit is the job's own only when the four fields of the commit say so: the author is
+# the app (the bot's id), the committer is GitHub's web-flow account (WEB_FLOW_ID), GitHub
+# verifies the signature and the reason is "valid". A person who commits has themselves as
+# author and committer; a commit with a foreign author is not signed by GitHub.
+#
+# Time budget: every call is capped at API_TIMEOUT seconds, and timeout sends KILL 5 s
+# after TERM, so one call takes at most API_TIMEOUT + 5 seconds (15 with the workflow's
+# API_TIMEOUT=10). The calls run one after the other. sync makes one per repository (N,
+# refused above MAX_REPOS). propose makes at most 10 calls, on a new proposal: the base
+# ref, the base copy, the bot id, the open-proposal list, the ref, the commit, the pull
+# request, the label, the compare and the auto-merge. The job's 10 minutes hold while
+# (N + 10) * (API_TIMEOUT + 5) < 600: with the workflow's values that is N + 10 < 40, so
+# N <= MAX_REPOS = 29; the 6 repositories today take 240 s.
 set -euo pipefail
+
+# The job's constants: the workflow passes FILE and REPO; the script accepts only these.
+JOB_REPO="Glyndor/glyndor.net"
+JOB_FILE="src/data/versions.json"
+JOB_BOT="glyndor-net-bot[bot]"
+# The id of GitHub's web-flow account: the committer of every commit that GitHub creates and
+# signs for an authenticated request, the app's own commits included.
+WEB_FLOW_ID=19864447
+JOB_BRANCH_RE='^chore/version-bump-[0-9]+-[0-9]+$'
+MAX_REPOS=29
+MAX_COMPARE=20
 
 FILE="${FILE:-src/data/versions.json}"
 TAG_RE='^[0-9A-Za-z][0-9A-Za-z.+_@-]{0,63}$'
-REPO_RE='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
-# Branch names: segments of [A-Za-z0-9._-] joined by "/"; branch_ok refuses "." and ".."
-# segments and a leading "-".
-BRANCH_RE='^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$'
 BASE_RE='^[A-Za-z0-9._/-]+$'
 SHA_RE='^[0-9a-f]{40}$'
 work=""
 tmp=""
 BOT_ID=""
+COMMIT_OID=""
+CMP_COUNT=0
+CMP_OWN=0
+CMP_FILES=""
 
 cleanup() {
 	if [ -n "$tmp" ]; then
@@ -45,7 +66,7 @@ trap cleanup EXIT
 
 # The only way to reach the network.
 api() {
-	timeout "${API_TIMEOUT:-30}" gh api "$@"
+	timeout --kill-after=5 "${API_TIMEOUT:-30}" gh api "$@"
 }
 
 # fail MESSAGE: one error line, exit 1
@@ -68,22 +89,8 @@ check_file() {
 	fi
 }
 
-# branch_ok NAME: NAME is segments of the branch alphabet joined by "/"; no segment is
-# "." or "..", and none starts with "-"
-branch_ok() {
-	local -a segs=()
-	[[ "$1" =~ $BRANCH_RE ]] || return 1
-	IFS=/ read -ra segs <<<"$1"
-	local seg=""
-	for seg in "${segs[@]}"; do
-		case "$seg" in
-		. | .. | -*) return 1 ;;
-		esac
-	done
-	return 0
-}
-
 sync() {
+	[ "$FILE" = "$JOB_FILE" ] || fail "FILE is not the version file"
 	check_file
 	work="$(mktemp -d)"
 	cp -- "$FILE" "$work/before"
@@ -91,6 +98,7 @@ sync() {
 	local repo="" tag="" cur="" total=0 unread=0
 	mapfile -t repos < <(jq -r 'keys_unsorted[]' "$FILE")
 	total=${#repos[@]}
+	[ "$total" -le "$MAX_REPOS" ] || fail "the version file lists more repositories than this job may read"
 	for repo in "${repos[@]}"; do
 		tag="$(api "repos/$repo/releases/latest" --jq '.tag_name // empty' 2>/dev/null)" || tag=""
 		if [ -z "$tag" ]; then
@@ -124,6 +132,15 @@ sync() {
 	fi
 }
 
+# bot_id: the numeric id of the app (BOT), read once through the API into BOT_ID
+bot_id() {
+	[ -n "$BOT_ID" ] && return 0
+	local enc="${BOT//\[/%5B}"
+	enc="${enc//\]/%5D}"
+	BOT_ID="$(api "users/$enc" --jq .id)" || fail "reading the bot's identity failed"
+	[[ "$BOT_ID" =~ ^[0-9]+$ ]] || fail "reading the bot's identity failed"
+}
+
 # copy_of REF OUTFILE: the version file as it is at REF, read through the API
 copy_of() {
 	local b64=""
@@ -137,39 +154,45 @@ label() {
 		fail "#$1 is open but could not be labelled"
 }
 
-# bot_id: the numeric id of BOT, read once through the API into BOT_ID
-bot_id() {
-	[ -n "$BOT_ID" ] && return 0
-	local enc="${BOT//\[/%5B}"
-	enc="${enc//\]/%5D}"
-	BOT_ID="$(api "users/$enc" --jq .id)" || fail "reading the bot's identity failed"
-	[[ "$BOT_ID" =~ ^[0-9]+$ ]] || fail "reading the bot's identity failed"
+# compare_branch BRANCH: the commits and files between BASE and BRANCH, in CMP_COUNT,
+# CMP_OWN (1 when every commit is the job's own) and CMP_FILES (one file per line)
+compare_branch() {
+	local out="" kind="" a="" b="" c="" d="" re='^[0-9]+$'
+	CMP_COUNT=0
+	CMP_OWN=1
+	CMP_FILES=""
+	out="$(api "repos/$REPO/compare/$BASE...$1" --jq '(["T", (.total_commits | tostring)] | @tsv), (.commits[] | ["C", (.author.id // "-" | tostring), (.committer.id // "-" | tostring), (.commit.verification.verified | tostring), (.commit.verification.reason // "-")] | @tsv), (.files[] | ["F", .filename] | @tsv)')" ||
+		fail "reading the commits of $1 failed"
+	while IFS=$'\t' read -r kind a b c d; do
+		case "$kind" in
+		T) CMP_COUNT="$a" ;;
+		C)
+			if [ "$a" != "$BOT_ID" ] || [ "$b" != "$WEB_FLOW_ID" ] || [ "$c" != true ] || [ "$d" != valid ]; then
+				CMP_OWN=0
+			fi
+			;;
+		F)
+			if [ -z "$CMP_FILES" ]; then
+				CMP_FILES="$a"
+			else
+				CMP_FILES+=$'\n'"$a"
+			fi
+			;;
+		esac
+	done <<<"$out"
+	[[ "$CMP_COUNT" =~ $re ]] || fail "reading the commits of $1 failed"
+	[ "$CMP_COUNT" -ge 1 ] || CMP_OWN=0
 }
 
-# own_commit SHA: succeeds only when GitHub says the commit was made as the app (its
-# author id is the bot's) and that the commit is verified, which the API does for the
-# commits this job makes; a commit pushed by a person with a forged author is not verified
-own_commit() {
-	local out="" aid="" ver=""
-	bot_id
-	out="$(api "repos/$REPO/commits/$1" --jq '[.author.id, .commit.verification.verified] | @tsv')" ||
-		fail "reading the commit on $BRANCH failed"
-	aid="${out%%$'\t'*}"
-	ver="${out#*$'\t'}"
-	if [ -n "$aid" ] && ! [[ "$aid" =~ ^[0-9]+$ ]]; then
-		fail "reading the commit on $BRANCH failed"
-	fi
-	[ "$aid" = "$BOT_ID" ] && [ "$ver" = "true" ]
-}
-
-# commit EXPECTED_HEAD: commits FILE on BRANCH through the API, as BOT
+# commit EXPECTED_HEAD BRANCH: commits FILE on BRANCH through the API, signed by GitHub;
+# the new commit's id is left in COMMIT_OID
 commit() {
 	local msg="" b64="" payload="" resp="" oid=""
 	bot_id
 	msg="$(printf 'Signed-off-by: %s <%s+%s@users.noreply.github.com>' "$BOT" "$BOT_ID" "$BOT")"
 	b64="$(base64 -w0 <"$FILE")"
 	payload="$(jq -n \
-		--arg repo "$REPO" --arg branch "$BRANCH" --arg head "$1" \
+		--arg repo "$REPO" --arg branch "$2" --arg head "$1" \
 		--arg file "$FILE" --arg contents "$b64" --arg msg "$msg" \
 		'{
 			query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
@@ -180,33 +203,96 @@ commit() {
 				fileChanges: { additions: [{ path: $file, contents: $contents }] }
 			} }
 		}')"
-	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || fail "the commit on $BRANCH failed"
+	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || fail "the commit on $2 failed"
 	oid="$(printf '%s' "$resp" | jq -r '.data.createCommitOnBranch.commit.oid // empty' 2>/dev/null)" || oid=""
-	[[ "$oid" =~ $SHA_RE ]] || fail "the commit on $BRANCH was refused"
+	[[ "$oid" =~ $SHA_RE ]] || fail "the commit on $2 was refused"
+	COMMIT_OID="$oid"
+}
+
+# auto_merge NUMBER NODE_ID BRANCH HEAD AUTO_ON: enables auto-merge for HEAD when the
+# branch holds only the job's commits and FILE; otherwise warns and leaves the pull request
+# alone. AUTO_ON=1 means auto-merge is already on for HEAD.
+auto_merge() {
+	local n="$1" nid="$2" branch="$3" head="$4" auto_on="$5"
+	compare_branch "$branch"
+	if [ "$CMP_COUNT" -gt "$MAX_COMPARE" ] || [ "$CMP_OWN" != 1 ] || [ "$CMP_FILES" != "$FILE" ]; then
+		warn "#$n is left for a person: it holds more than the version file"
+		return 0
+	fi
+	[ "$auto_on" = 1 ] && return 0
+	local payload="" resp=""
+	payload="$(jq -n --arg id "$nid" --arg head "$head" \
+		--arg headline "chore: bump project versions (#$n)" \
+		--arg body "Signed-off-by: $BOT <$BOT_ID+$BOT@users.noreply.github.com>" \
+		'{
+			query: "mutation($input: EnablePullRequestAutoMergeInput!) { enablePullRequestAutoMerge(input: $input) { pullRequest { id } } }",
+			variables: { input: {
+				pullRequestId: $id, mergeMethod: "SQUASH", expectedHeadOid: $head,
+				commitHeadline: $headline, commitBody: $body
+			} }
+		}')"
+	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || resp=""
+	jq -e '.data.enablePullRequestAutoMerge.pullRequest.id // empty' <<<"$resp" >/dev/null 2>&1 ||
+		fail "#$n is open but auto-merge could not be enabled"
+}
+
+# new_proposal BASE_SHA: the branch of this run at the base, the commit, the pull request
+new_proposal() {
+	local pr="" n="" nid="" re=$'^([0-9]+)\t(.+)$'
+	api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$1" >/dev/null ||
+		fail "creating $BRANCH failed"
+	commit "$1" "$BRANCH"
+	pr="$(api -X POST "repos/$REPO/pulls" -f head="$BRANCH" -f base="$BASE" \
+		-f title="chore: bump project versions" \
+		-f body="Sync of src/data/versions.json with the latest release of each project." \
+		--jq '[.number, .node_id] | @tsv')" || fail "opening the pull request failed"
+	[[ "$pr" =~ $re ]] || fail "opening the pull request failed"
+	n="${BASH_REMATCH[1]}"
+	nid="${BASH_REMATCH[2]}"
+	label "$n"
+	auto_merge "$n" "$nid" "$BRANCH" "$COMMIT_OID" 0
+	printf 'opened #%s\n' "$n"
+}
+
+# update_proposal NUMBER BRANCH HEAD NODE_ID AUTO: the job's open proposal
+update_proposal() {
+	local n="$1" ref="$2" hsha="$3" nid="$4" auto="$5" auto_on=0
+	copy_of "$hsha" "$work/branch"
+	if cmp -s -- "$work/branch" "$FILE"; then
+		label "$n"
+		[ "$auto" = true ] && auto_on=1
+		auto_merge "$n" "$nid" "$ref" "$hsha" "$auto_on"
+		printf 'already proposed in #%s\n' "$n"
+		exit 0
+	fi
+	compare_branch "$ref"
+	[ "$CMP_COUNT" -le "$MAX_COMPARE" ] || fail "#$n holds more than $MAX_COMPARE commits; it is left alone"
+	[ "$CMP_OWN" = 1 ] || fail "#$n holds a commit this job did not make; it is left alone"
+	commit "$hsha" "$ref"
+	auto_merge "$n" "$nid" "$ref" "$COMMIT_OID" 0
+	printf 'updated #%s\n' "$n"
 }
 
 propose() {
 	REPO="${REPO:-}"
+	[ "$REPO" = "$JOB_REPO" ] || fail "REPO is not the repository this job serves"
+	[ "$FILE" = "$JOB_FILE" ] || fail "FILE is not the version file"
+	BOT="$JOB_BOT"
 	BASE="${BASE:-develop}"
-	BRANCH="${BRANCH:-chore/version-bump}"
-	BOT="${BOT:-glyndor-net-bot[bot]}"
-	[[ "$REPO" =~ $REPO_RE ]] || fail "REPO is not owner/name"
-	if ! [[ "$BASE" =~ $BASE_RE ]]; then
-		fail "BASE is not a branch this job may compare against"
-	fi
+	[[ "$BASE" =~ $BASE_RE ]] || fail "BASE is not a branch this job may compare against"
 	case "$BASE" in
 	*..* | -*) fail "BASE is not a branch this job may compare against" ;;
 	esac
-	if ! branch_ok "$BRANCH"; then
-		fail "BRANCH is not a branch this job may write"
-	fi
-	case "$BRANCH" in
-	-* | main | develop | "$BASE") fail "BRANCH is not a branch this job may write" ;;
-	esac
+	local run_id="${GITHUB_RUN_ID:-}" attempt="${GITHUB_RUN_ATTEMPT:-}"
+	[[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]] ||
+		fail "GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be the run's numbers"
+	BRANCH="chore/version-bump-$run_id-$attempt"
+	[[ "$BRANCH" =~ $JOB_BRANCH_RE ]] || fail "BRANCH is not a branch this job may write"
 	[ -f "$FILE" ] || fail "$FILE is absent"
 
 	work="$(mktemp -d)"
-	local base_sha="" open="" head_sha="" n=""
+	local base_sha="" list="" num="" ref="" full="" uid="" hsha="" nid="" auto="" rec="" names=""
+	local -a mine=()
 	base_sha="$(api "repos/$REPO/git/ref/heads/$BASE" --jq .object.sha)" || fail "reading $BASE failed"
 	[[ "$base_sha" =~ $SHA_RE ]] || fail "reading $BASE failed"
 	copy_of "$base_sha" "$work/base"
@@ -215,53 +301,31 @@ propose() {
 		exit 0
 	fi
 
-	open="$(api "repos/$REPO/pulls?state=open&base=$BASE&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')" ||
+	bot_id
+	list="$(api "repos/$REPO/pulls?state=open&base=$BASE&per_page=100" --jq '.[] | [.number, .head.ref, (.head.repo.full_name // "-"), (.user.id // "-"), (.head.sha // "-"), (.node_id // "-"), (.auto_merge != null | tostring)] | @tsv')" ||
 		fail "reading the open proposals failed"
-	if [ -n "$open" ]; then
-		[[ "$open" =~ ^[0-9]+$ ]] || fail "reading the open proposals failed"
-		head_sha="$(api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha)" || fail "reading $BRANCH failed"
-		[[ "$head_sha" =~ $SHA_RE ]] || fail "reading $BRANCH failed"
-		copy_of "$head_sha" "$work/branch"
-		if cmp -s -- "$work/branch" "$FILE"; then
-			label "$open"
-			printf 'already proposed in #%s\n' "$open"
-			exit 0
+	while IFS=$'\t' read -r num ref full uid hsha nid auto; do
+		[ -n "$num" ] || continue
+		[[ "$num" =~ ^[0-9]+$ ]] || fail "reading the open proposals failed"
+		if [ "$full" = "$REPO" ] && [[ "$ref" =~ $JOB_BRANCH_RE ]] && [ "$uid" = "$BOT_ID" ]; then
+			[[ "$hsha" =~ $SHA_RE ]] || fail "reading the open proposals failed"
+			mine+=("$num|$ref|$hsha|$nid|$auto")
 		fi
-		if ! own_commit "$head_sha"; then
-			fail "#$open holds a commit this job did not make; it is left alone"
-		fi
-		commit "$head_sha"
-		printf 'updated #%s\n' "$open"
-		exit 0
-	fi
+	done <<<"$list"
 
-	# A branch that exists is deleted only when its head is base_sha or a commit this job
-	# made; "not found" (HTTP 404) means there is no branch; any other failure stops the run.
-	local probe="" perr="$work/probe.err"
-	if ! probe="$(api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha 2>"$perr")"; then
-		if grep -qF 'HTTP 404' "$perr"; then
-			probe=""
-		else
-			fail "reading $BRANCH failed"
-		fi
+	if [ "${#mine[@]}" -gt 1 ]; then
+		for rec in "${mine[@]}"; do
+			IFS='|' read -r num _ <<<"$rec"
+			names+="${names:+, }#$num"
+		done
+		fail "more than one proposal is open ($names); they are left alone"
 	fi
-	if [ -n "$probe" ]; then
-		[[ "$probe" =~ $SHA_RE ]] || fail "reading $BRANCH failed"
-		if [ "$probe" != "$base_sha" ] && ! own_commit "$probe"; then
-			fail "the branch $BRANCH holds a commit this job did not make; it is left alone"
-		fi
-		api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" >/dev/null || fail "deleting $BRANCH failed"
+	if [ "${#mine[@]}" -eq 0 ]; then
+		new_proposal "$base_sha"
+	else
+		IFS='|' read -r num ref hsha nid auto <<<"${mine[0]}"
+		update_proposal "$num" "$ref" "$hsha" "$nid" "$auto"
 	fi
-	api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$base_sha" >/dev/null ||
-		fail "creating $BRANCH failed"
-	commit "$base_sha"
-	n="$(api -X POST "repos/$REPO/pulls" -f head="$BRANCH" -f base="$BASE" \
-		-f title="chore: bump project versions" \
-		-f body="Sync of src/data/versions.json with the latest release of each project." \
-		--jq .number)" || fail "opening the pull request failed"
-	[[ "$n" =~ ^[0-9]+$ ]] || fail "opening the pull request failed"
-	label "$n"
-	printf 'opened #%s\n' "$n"
 }
 
 case "${1:-}" in

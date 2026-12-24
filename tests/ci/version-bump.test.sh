@@ -131,6 +131,22 @@ answer GET repos/Glyndor/podup/releases/latest '{"tag_name":"v3.4.2"}'
 run_script sync
 expect s9-no-github-output 0 "Glyndor/podup: v3.4.1 -> v3.4.2"
 
+# S10: a version file with more repositories than one run may read is refused before any call
+new_case s10
+seed "$(jq -n '[range(30) | {("Glyndor/r\(.)"): "v1"}] | add')"
+run_script sync GITHUB_OUTPUT="$CASE/out"
+expect s10-too-many 1 "::error::the version file lists more repositories than this job may read"
+check s10-no-call no_log
+
+# S11: sync refuses a FILE other than the version file before reading it
+new_case s11
+seed "$V_OLD"
+mkdir -p "$CASE/.github/workflows"
+put "$CASE/.github/workflows/version-bump.yml" "$V_OLD"
+run_script sync FILE=.github/workflows/version-bump.yml
+expect s11-foreign-file 1 "::error::FILE is not the version file"
+check s11-no-call no_log
+
 # ---- propose ----------------------------------------------------------------
 
 # P1: the base's copy equals the file; nothing is written
@@ -138,182 +154,233 @@ propose_case p1-base-equals-file "$V_NEW" "$V_NEW"
 run_script propose
 expect p1-nothing-to-propose 0 "nothing to propose"
 check p1-last-line last_line_is "nothing to propose"
-check p1-no-write-no-graphql no_writes
+check p1-no-write no_writes
 
-# P2: no proposal and no branch: create the ref, commit, open, label
-propose_case p2-new-proposal "$V_OLD" "$V_NEW"
+# N1: no open proposal: the ref, the commit, the pull request, the label, the compare, auto-merge
+propose_case n1-new-proposal "$V_OLD" "$V_NEW"
 run_script propose
-expect p2-opened 0 "opened #7"
-check p2-last-line last_line_is "opened #7"
-check p2-call-order seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
+expect n1-opened 0 "opened #7"
+check n1-last-line last_line_is "opened #7"
+check n1-call-order seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels" automerge)"
+check n1-ref-is-run-branch log_has "ref=refs/heads/$BR"
+check n1-compare-asked log_has "$RP/compare/develop...$BR"
 commit_body
-check p2-branch field_is '.variables.input.branch.branchName' 'chore/version-bump'
-check p2-repository field_is '.variables.input.branch.repositoryNameWithOwner' 'Glyndor/glyndor.net'
-check p2-expected-head field_is '.variables.input.expectedHeadOid' "$BASE_SHA"
-check p2-path field_is '.variables.input.fileChanges.additions[0].path' 'src/data/versions.json'
-check p2-contents-decode contents_match
-check p2-headline field_is '.variables.input.message.headline' 'chore: bump project versions'
-check p2-signoff field_is '.variables.input.message.body' 'Signed-off-by: glyndor-net-bot[bot] <373168152+glyndor-net-bot[bot]@users.noreply.github.com>'
+check n1-commit-base field_is '.variables.input.expectedHeadOid' "$BASE_SHA"
+check n1-commit-branch field_is '.variables.input.branch.branchName' "$BR"
+check n1-commit-path field_is '.variables.input.fileChanges.additions[0].path' 'src/data/versions.json'
+check n1-contents-decode contents_match
+check n1-signoff field_is '.variables.input.message.body' 'Signed-off-by: glyndor-net-bot[bot] <373168152+glyndor-net-bot[bot]@users.noreply.github.com>'
+check n1-auto-head auto_is '.variables.input.expectedHeadOid' "$OID"
+check n1-auto-pr auto_is '.variables.input.pullRequestId' 'PR_kwDOA'
+check n1-auto-method auto_is '.variables.input.mergeMethod' 'SQUASH'
+check n1-auto-headline auto_is '.variables.input.commitHeadline' 'chore: bump project versions (#7)'
 
-# P3: no proposal, a stale branch whose head is the job's own verified commit: deleted, recreated
-propose_case p3-branch-exists "$V_OLD" "$V_NEW"
-answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
-commit_answer "$BR_OLD_SHA" 373168152 true
+# N2: the ref answers an error (it exists or is refused): one error line, no further write
+propose_case n2-create-refused "$V_OLD" "$V_NEW"
+marker POST "$RP/git/refs" fail
 run_script propose
-expect p3-recreated 0 "opened #7"
-check p3-delete-before-create seq_is "$(lines "DELETE $RP/git/refs/heads/chore/version-bump" "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
+expect n2-create-refused 1 "::error::creating $BR failed"
+check n2-only-create seq_is "POST $RP/git/refs"
 
-# P3b: the stale branch's head equals base_sha: deleted without reading the commit
-propose_case p3b-head-is-base "$V_OLD" "$V_NEW"
-answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BASE_SHA\"}}"
-run_script propose
-expect p3b-deleted-at-base 0 "opened #7"
-check p3b-no-commit-read no_route "commits/"
-check p3b-delete-before-create seq_is "$(lines "DELETE $RP/git/refs/heads/chore/version-bump" "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
+# N3: the run's numbers are required before any call
+for v in GITHUB_RUN_ID= GITHUB_RUN_ID=x GITHUB_RUN_ATTEMPT=; do
+	propose_case "n3-${v//[^A-Za-z0-9]/-}" "$V_OLD" "$V_NEW"
+	run_script propose "$v"
+	expect "n3-${v//[^A-Za-z0-9]/-}" 1 "::error::GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be the run's numbers"
+	check "n3-${v//[^A-Za-z0-9]/-}-no-call" no_log
+done
 
-# P16: a stale branch whose commit the bot's id made but GitHub does not verify: refused, nothing written
-propose_case p16-unverified "$V_OLD" "$V_NEW"
-answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
-commit_answer "$BR_OLD_SHA" 373168152 false
+# U1: an open proposal of the job, its branch at the old content: the commit on its head, auto-merge
+update_case u1-own-updated "$V_OLD"
 run_script propose
-expect p16-unverified 1 "::error::the branch chore/version-bump holds a commit this job did not make; it is left alone"
-check p16-no-write no_writes
-
-# P17: a stale branch whose commit another id made, though verified: refused, nothing written
-propose_case p17-other-author "$V_OLD" "$V_NEW"
-answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
-commit_answer "$BR_OLD_SHA" 999 true
-run_script propose
-expect p17-other-author 1 "::error::the branch chore/version-bump holds a commit this job did not make; it is left alone"
-check p17-no-write no_writes
-
-# P18: the commit read fails: one error line, nothing written
-propose_case p18-commit-read-fails "$V_OLD" "$V_NEW"
-answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
-marker GET "$RP/commits/$BR_OLD_SHA" fail
-run_script propose
-expect p18-commit-read-fails 1 "::error::reading the commit on chore/version-bump failed"
-check p18-no-write no_writes
-
-# P18b: the bot's id read fails while checking the stale branch: nothing written
-propose_case p18b-id-read-fails "$V_OLD" "$V_NEW"
-answer GET "$RP/git/ref/heads/chore/version-bump" "{\"object\":{\"sha\":\"$BR_OLD_SHA\"}}"
-marker GET 'users/glyndor-net-bot%5Bbot%5D' fail
-run_script propose
-expect p18b-id-read-fails 1 "::error::reading the bot's identity failed"
-check p18b-no-write no_writes
-
-# P18c: the branch read fails with something other than "not found": stop, no delete
-propose_case p18c-probe-fails "$V_OLD" "$V_NEW"
-marker GET "$RP/git/ref/heads/chore/version-bump" fail
-run_script propose
-expect p18c-probe-fails 1 "::error::reading chore/version-bump failed"
-check p18c-no-write no_writes
-
-# P4: an open proposal whose branch holds the same file: label only
-propose_case p4-open-same "$V_OLD" "$V_NEW"
-open_proposal "$V_NEW"
-run_script propose
-expect p4-already-proposed 0 "already proposed in #7"
-check p4-last-line last_line_is "already proposed in #7"
-check p4-only-label seq_is "$(lines "POST $RP/issues/7/labels")"
-
-# P5: an open proposal whose branch holds other content: commit on the branch head
-propose_case p5-open-other "$V_OLD" "$V_NEW"
-open_proposal "$V_BRANCH"
-commit_answer "$BR_SHA" 373168152 true
-run_script propose
-expect p5-updated 0 "updated #7"
-check p5-last-line last_line_is "updated #7"
-check p5-only-graphql seq_is "graphql"
+expect u1-updated 0 "updated #7"
+check u1-last-line last_line_is "updated #7"
+check u1-writes seq_is "$(lines graphql automerge)"
 commit_body
-check p5-expected-head field_is '.variables.input.expectedHeadOid' "$BR_SHA"
+check u1-commit-on-head field_is '.variables.input.expectedHeadOid' "$BR_OLD_SHA"
+check u1-auto-on-the-commit auto_is '.variables.input.expectedHeadOid' "$OID"
 
-# P19: an open proposal whose head is a commit this job did not make: refused, nothing written
-propose_case p19-open-foreign-head "$V_OLD" "$V_NEW"
-open_proposal "$V_BRANCH"
-commit_answer "$BR_SHA" 999 true
+# U2 to U6: the four-field test of the job's own commit refuses each other shape, with no write
+update_case u2-committer-other "$V_OLD"
+compare_answer "$BR" 373168152 999 true '"valid"' 1 '["src/data/versions.json"]'
 run_script propose
-expect p19-open-foreign-head 1 "::error::#7 holds a commit this job did not make; it is left alone"
-check p19-no-write no_writes
+expect u2-committer-other 1 "::error::#7 holds a commit this job did not make; it is left alone"
+check u2-no-write no_writes
 
-# P6: the commit answer carries errors and no oid
-propose_case p6-refused "$V_OLD" "$V_NEW"
+update_case u3-not-verified "$V_OLD"
+compare_answer "$BR" 373168152 19864447 false '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u3-not-verified 1 "::error::#7 holds a commit this job did not make; it is left alone"
+check u3-no-write no_writes
+
+update_case u4-reason-unsigned "$V_OLD"
+compare_answer "$BR" 373168152 19864447 true '"unsigned"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u4-reason-unsigned 1 "::error::#7 holds a commit this job did not make; it is left alone"
+check u4-no-write no_writes
+
+update_case u5-reason-bad-email "$V_OLD"
+compare_answer "$BR" 373168152 19864447 true '"bad_email"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u5-reason-bad-email 1 "::error::#7 holds a commit this job did not make; it is left alone"
+check u5-no-write no_writes
+
+update_case u6-author-other "$V_OLD"
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u6-author-other 1 "::error::#7 holds a commit this job did not make; it is left alone"
+check u6-no-write no_writes
+
+# U7: more than 20 commits: refused, nothing written
+update_case u7-too-many "$V_OLD"
+compare_answer "$BR" 373168152 19864447 true '"valid"' 21 '["src/data/versions.json"]'
+run_script propose
+expect u7-too-many 1 "::error::#7 holds more than 20 commits; it is left alone"
+check u7-no-write no_writes
+
+# U8: the job's commits, but the pull request also holds a second file: no auto-merge, a warning
+update_case u8-second-file "$V_OLD"
+compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json","src/other.json"]'
+run_script propose
+expect u8-warned 0 "::warning::#7 is left for a person: it holds more than the version file"
+check u8-last-line last_line_is "updated #7"
+check u8-commit-only seq_is graphql
+
+# U9: the branch already holds FILE: label, auto-merge for its head, already proposed
+update_case u9-already-proposed "$V_NEW"
+run_script propose
+expect u9-already-proposed 0 "already proposed in #7"
+check u9-last-line last_line_is "already proposed in #7"
+check u9-label-then-auto seq_is "$(lines "POST $RP/issues/7/labels" automerge)"
+check u9-auto-on-its-head auto_is '.variables.input.expectedHeadOid' "$BR_OLD_SHA"
+
+# U10: auto-merge already on for the head: nothing to enable
+update_case u10-already-enabled "$V_NEW" true
+run_script propose
+expect u10-already-enabled 0 "already proposed in #7"
+check u10-only-label seq_is "$(lines "POST $RP/issues/7/labels")"
+
+# U11: the auto-merge request is refused: one error line
+update_case u11-automerge-refused "$V_OLD"
+answer POST graphql-automerge '{"errors":[{"message":"not allowed"}]}'
+run_script propose
+expect u11-automerge-refused 1 "::error::#7 is open but auto-merge could not be enabled"
+check u11-commit-then-refused seq_is "$(lines graphql automerge)"
+
+# U12: two open proposals of the job: refused, nothing written
+propose_case u12-two-open "$V_OLD" "$V_NEW"
+open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" false)" "$(pr_json 8 chore/version-bump-6-1 Glyndor/glyndor.net 373168152 "$BR_SHA" false)"
+run_script propose
+expect u12-two-open 1 "::error::more than one proposal is open (#7, #8); they are left alone"
+check u12-no-write no_writes
+
+# U13 to U15: a pull request from a fork, by another user, or on another branch is not the job's: a new proposal
+propose_case u13-fork-ignored "$V_OLD" "$V_NEW"
+open_prs "$(pr_json 7 "$BR" Other/fork 373168152 "$BR_OLD_SHA" false)"
+run_script propose
+expect u13-fork-ignored 0 "opened #7"
+check u13-new-path seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels" automerge)"
+
+propose_case u14-other-user-ignored "$V_OLD" "$V_NEW"
+open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 999 "$BR_OLD_SHA" false)"
+run_script propose
+expect u14-other-user-ignored 0 "opened #7"
+check u14-new-path seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels" automerge)"
+
+propose_case u15-other-branch-ignored "$V_OLD" "$V_NEW"
+open_prs "$(pr_json 7 release/2026 Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" false)"
+run_script propose
+expect u15-other-branch-ignored 0 "opened #7"
+check u15-new-path seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels" automerge)"
+
+# U16: the compare cannot be read: refused, nothing written
+update_case u16-compare-unreadable "$V_OLD"
+marker GET "$RP/compare/develop...$BR" fail
+run_script propose
+expect u16-compare-unreadable 1 "::error::reading the commits of $BR failed"
+check u16-no-write no_writes
+
+# U17: a listed head sha of the wrong shape is refused
+update_case u17-head-sha-invalid "$V_OLD"
+open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "a b" false)"
+run_script propose
+expect u17-head-sha-invalid 1 "::error::reading the open proposals failed"
+check u17-no-write no_writes
+
+# P-cases: the reads and writes of a new proposal that can fail
+propose_case p6-commit-refused "$V_OLD" "$V_NEW"
 answer POST graphql '{"errors":[{"message":"refused"}]}'
 run_script propose
-expect p6-refused 1 "::error::the commit on chore/version-bump was refused"
+expect p6-commit-refused 1 "::error::the commit on $BR was refused"
 check p6-no-pull-request seq_is "$(lines "POST $RP/git/refs" graphql)"
 
-# P7: opening the pull request fails
 propose_case p7-pull-fails "$V_OLD" "$V_NEW"
 marker POST "$RP/pulls" fail
 run_script propose
 expect p7-pull-fails 1 "::error::opening the pull request failed"
 
-# P8: the label call fails after the pull request is open
 propose_case p8-label-fails "$V_OLD" "$V_NEW"
 marker POST "$RP/issues/7/labels" fail
 run_script propose
 expect p8-label-fails 1 "::error::#7 is open but could not be labelled"
 
-# P9: the open-proposal query names the owner:branch head and the base
 propose_case p9-query "$V_OLD" "$V_NEW"
 run_script propose
-check p9-head-and-base log_has "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump"
+check p9-open-query log_has "$RP/pulls?state=open&base=develop&per_page=100"
 
-# P10: refused before any call
-refuse_case p10-repo-x REPO=x
-refuse_case p10-branch-develop BRANCH=develop
-refuse_case p10-branch-main BRANCH=main
-refuse_case p10-branch-dash BRANCH=-x
-refuse_case p10-branch-equals-base BASE=feature/x BRANCH=feature/x
-refuse_case p10-file-absent FILE=missing.json
-refuse_case p10-base-query 'BASE=develop&per_page=100'
-refuse_case p10-branch-dot-dot 'BRANCH=../heads/develop'
-
-# P13: a branch that the job may not write is refused before any call
-refuse_case p13-branch-space BRANCH="a b"
-refuse_case p13-branch-colon BRANCH="a:b"
-
-# P11: the token is never printed on a successful run
 propose_case p11-token-not-printed "$V_OLD" "$V_NEW"
 run_script propose
 check p11-token-absent absent "$TOKEN"
 
-# P12: the bot's id is not digits; refused before the commit
 propose_case p12-bot-id-not-digits "$V_OLD" "$V_NEW"
 answer GET 'users/glyndor-net-bot%5Bbot%5D' '{"id":"abc"}'
 run_script propose
 expect p12-id-refused 1 "::error::reading the bot's identity failed"
-check p12-no-commit no_graphql
+check p12-no-write no_writes
 
-# P14: an answer that is not a number is refused
-propose_case p14-open-not-a-number "$V_OLD" "$V_NEW"
-answer GET "$RP/pulls?state=open&base=develop&head=Glyndor:chore/version-bump" '[{"number":"7; DROP"}]'
+propose_case p13-list-fails "$V_OLD" "$V_NEW"
+marker GET "$RP/pulls?state=open&base=develop&per_page=100" fail
 run_script propose
-expect p14-open-not-a-number 1 "::error::reading the open proposals failed"
+expect p13-list-fails 1 "::error::reading the open proposals failed"
+check p13-no-write no_writes
 
-propose_case p14-pr-not-a-number "$V_OLD" "$V_NEW"
-answer POST "$RP/pulls" '{"number":"7; DROP"}'
+propose_case p14-list-number-not-a-number "$V_OLD" "$V_NEW"
+answer GET "$RP/pulls?state=open&base=develop&per_page=100" '[{"number":"7; DROP","head":{"ref":"x","repo":{"full_name":"Other/x"}},"user":{"id":1}}]'
 run_script propose
-expect p14-pr-not-a-number 1 "::error::opening the pull request failed"
+expect p14-list-number-not-a-number 1 "::error::reading the open proposals failed"
 
-# P15: a sha the API returns that is not 40 lower-case hexadecimal characters is refused
+propose_case p14b-pr-number-not-a-number "$V_OLD" "$V_NEW"
+answer POST "$RP/pulls" '{"number":"7; DROP","node_id":"PR_kwDOA"}'
+run_script propose
+expect p14b-pr-number-not-a-number 1 "::error::opening the pull request failed"
+
 propose_case p15-base-sha-invalid "$V_OLD" "$V_NEW"
 answer GET "$RP/git/ref/heads/develop" '{"object":{"sha":"a b"}}'
 run_script propose
 expect p15-base-sha-invalid 1 "::error::reading develop failed"
 
-propose_case p15-head-sha-invalid "$V_OLD" "$V_NEW"
-open_proposal "$V_BRANCH"
-answer GET "$RP/git/ref/heads/chore/version-bump" '{"object":{"sha":"a b"}}'
-run_script propose
-expect p15-head-sha-invalid 1 "::error::reading chore/version-bump failed"
-
-propose_case p15-commit-oid-invalid "$V_OLD" "$V_NEW"
+propose_case p15b-commit-oid-invalid "$V_OLD" "$V_NEW"
 answer POST graphql '{"data":{"createCommitOnBranch":{"commit":{"oid":"not-a-sha"}}}}'
 run_script propose
-expect p15-commit-oid-invalid 1 "::error::the commit on chore/version-bump was refused"
+expect p15b-commit-oid-invalid 1 "::error::the commit on $BR was refused"
+
+# P10: refused before any call
+refuse_case p10-repo-x REPO=x
+refuse_case p10-file-absent FILE=missing.json
+refuse_case p10-base-query 'BASE=develop&per_page=100'
+
+# P20: a base that is not a plain branch name is refused before any call
+refuse_case p20-base-dot-dot BASE="a/../b"
+refuse_case p20-base-dash BASE="-develop"
+
+# P23: the repository and the file are allow-lists
+refuse_case p23-repo-dot-dot REPO=Glyndor/..
+propose_case p23-file-foreign "$V_OLD" "$V_NEW"
+mkdir -p "$CASE/.github/workflows"
+put "$CASE/.github/workflows/version-bump.yml" "name: x"
+run_script propose FILE=.github/workflows/version-bump.yml
+expect p23-file-foreign 1 "::error::FILE is not the version file"
+check p23-file-no-call no_log
 
 # ---- workflow ---------------------------------------------------------------
 
