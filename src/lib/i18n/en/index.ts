@@ -177,34 +177,6 @@ export const en = {
 			url: "https://pkg.go.dev/github.com/Glyndor/authcore",
 			repo: "https://github.com/Glyndor/authcore",
 		},
-		specio: {
-			name: "specio",
-			tagline: "See what a website is built with.",
-			summary:
-				"specio is a Chrome extension that detects the technologies behind any website — CMS, frameworks, analytics, CDNs, servers, fonts and more — right from the toolbar. Free, multilingual and open source: a Wappalyzer alternative with no account and no tracking.",
-			features: [
-				"CMS, framework and stack detection",
-				"Analytics, CDN and font fingerprinting",
-				"Free, multilingual, no account",
-				"Manifest V3, open source",
-			],
-			status: "released" as StatusKey,
-			repo: "https://github.com/Glyndor/specio",
-		},
-		viden: {
-			name: "viden",
-			tagline: "Find and download the video on any page.",
-			summary:
-				"viden is a Chrome extension that detects and downloads the video playing on a page — including hidden or obscured streams over progressive MP4, HLS or DASH. Free, unlimited, multilingual, and it never asks for an account.",
-			features: [
-				"Detects hidden and obscured video streams",
-				"Progressive MP4, HLS and DASH",
-				"Free and unlimited, no account",
-				"Manifest V3, multilingual",
-			],
-			status: "inDevelopment" as StatusKey,
-			repo: "https://github.com/Glyndor/viden",
-		},
 	},
 	helmlyAgent: {
 		name: "helmly-agent",

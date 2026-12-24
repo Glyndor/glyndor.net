@@ -4,7 +4,5 @@
 	"Glyndor/helmly-agent": "v1.4.1",
 	"Glyndor/epistle": "v0.3.4",
 	"Glyndor/epistle-panel": "",
-	"Glyndor/authcore": "v1.11.7",
-	"Glyndor/specio": "v0.3.2",
-	"Glyndor/viden": ""
+	"Glyndor/authcore": "v1.11.7"
 }
