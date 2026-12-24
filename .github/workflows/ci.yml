@@ -1,22 +1,62 @@
 name: ci
 
+# This repository's own checks: the site lints, type-checks and builds; every
+# action is pinned by commit; and Dependabot is still proposing updates.
 on:
   pull_request:
   push:
     branches: [develop, main]
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  # Only a pull request supersedes its own earlier run; a push is a distinct
+  # commit that is judged on its own.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # This site is built with Bun, so it calls bun-ci. The scaffold asked for a
-  # node-ci reusable that does not exist in Glyndor/.github — which is half of
-  # why no run ever started here.
-  bun:
-    uses: Glyndor/.github/.github/workflows/bun-ci.yml@d4bbc5b6ec0c351ca4cb17d948ceaad818da4078 # v1.18.1
-  pin-policy:
-    uses: Glyndor/.github/.github/workflows/pin-policy-reusable.yml@d4bbc5b6ec0c351ca4cb17d948ceaad818da4078 # v1.18.1
+  build:
+    name: Lint, build & test
+    runs-on: ubuntu-26.04
+    # Bound: the build of 108 pages took 4.4 s and lint and check a few seconds more,
+    # so the job is mostly the install; ten minutes is the floor for any job here.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run lint
+      - name: Check
+        run: bun run check
+      - name: Build
+        run: bun run build
+
+  action-pins:
+    name: action pins
+    runs-on: ubuntu-26.04
+    # Bound: reads the workflow files only; seconds.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every remote action is pinned by a commit
+        run: bash ./scripts/ci/check-action-pins.sh .
+
   dependabot-freshness:
-    uses: Glyndor/.github/.github/workflows/dependabot-freshness.yml@d4bbc5b6ec0c351ca4cb17d948ceaad818da4078 # v1.18.1
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-dependabot-freshness.yml
     with:
       max-age-days: 15
