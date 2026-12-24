@@ -134,6 +134,11 @@ marker() {
 	: >"$CASE/answers/$(route_key "$1" "$2").$3"
 }
 
+# then_answer METHOD ROUTE TEXT: the second and later calls of the route answer TEXT
+then_answer() {
+	printf '%s' "$3" >"$CASE/answers/$(route_key "$1" "$2").then"
+}
+
 # content_json FILE: a contents API answer holding FILE
 content_json() {
 	jq -cn --arg c "$(base64 -w0 <"$1")" '{content: $c}'
@@ -297,6 +302,7 @@ propose_case() {
 	answer POST "$RP/git/refs" '{}'
 	answer POST graphql "{\"data\":{\"createCommitOnBranch\":{\"commit\":{\"oid\":\"$OID\"}}}}"
 	answer POST "$RP/pulls" '{"number":7,"node_id":"PR_kwDOA"}'
+	answer GET "$RP/pulls/7" '{"auto_merge":null}'
 	answer POST "$RP/issues/7/labels" '[]'
 	compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
 	# GraphQL inputs the job relies on: EnablePullRequestAutoMergeInput {pullRequestId, mergeMethod,
@@ -315,8 +321,14 @@ pr_json() {
 
 # open_prs ENTRY...: the open-proposal list answers with the given pr_json entries
 open_prs() {
-	local IFS=,
-	answer GET "$RP/pulls?state=open&base=develop&per_page=100" "[$*]"
+	local e="" number=""
+	answer GET "$RP/pulls?state=open&base=develop&per_page=100" "[$(IFS=,; printf '%s' "$*")]"
+	# each listed pull request also answers its own state (the fresh read before a withdrawal):
+	# the same auto_merge as its listing entry
+	for e in "$@"; do
+		number="$(jq -r .number <<<"$e")"
+		answer GET "$RP/pulls/$number" "$(jq -c '{auto_merge: .auto_merge}' <<<"$e")"
+	done
 }
 
 # update_case NAME BRANCH_TEXT AUTO: a case whose open proposal #7 is the job's own, its branch
