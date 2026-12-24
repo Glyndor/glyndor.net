@@ -16,7 +16,7 @@ interface Props {
 const { data, prompt, t, charts } = Astro.props;
 ---
 
-<div class="rise mt-10" style="animation-delay:220ms">
+<div class="rise anim-at-220 mt-10">
 	<p>
 		<span class="text-accent">{prompt}</span>
 		<span class="ml-2 text-foreground">cat ./{data.benchmarks ? "docs" : "features"}</span>
@@ -54,8 +54,7 @@ const { data, prompt, t, charts } = Astro.props;
 					<ul class="grid gap-1 sm:grid-cols-2">
 						{data.features.map((feature, i) => (
 							<li
-								class="stream group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground"
-								style={`animation-delay:${280 + i * 70}ms`}
+								class={`stream anim-at-${280 + i * 70} group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground`}
 							>
 								<span class="text-accent transition-transform group-hover:translate-x-0.5">›</span>
 								{feature}
@@ -140,8 +139,7 @@ const { data, prompt, t, charts } = Astro.props;
 		<ul class="mt-2 grid gap-1 sm:grid-cols-2">
 			{data.features.map((feature, i) => (
 				<li
-					class="stream group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground"
-					style={`animation-delay:${280 + i * 70}ms`}
+					class={`stream anim-at-${280 + i * 70} group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground`}
 				>
 					<span class="text-accent transition-transform group-hover:translate-x-0.5">›</span>
 					{feature}

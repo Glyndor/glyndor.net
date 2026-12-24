@@ -88,12 +88,12 @@ const softwareApplicationLd = {
 	</a>
 
 	<!-- info header -->
-	<p class="rise mt-6" style="animation-delay:60ms">
+	<p class="rise anim-at-60 mt-6">
 		<span class="text-accent">{prompt}</span>
 		<span class="ml-2 text-foreground">glyndor info {slug}</span>
 	</p>
 
-	<div class="rise mt-3" style="animation-delay:120ms">
+	<div class="rise anim-at-120 mt-3">
 		<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
 			<span
 				class={cn(
@@ -125,7 +125,7 @@ const softwareApplicationLd = {
 	</div>
 
 	<!-- summary -->
-	<p class="rise mt-8 max-w-4xl text-pretty leading-relaxed" style="animation-delay:180ms">
+	<p class="rise anim-at-180 mt-8 max-w-4xl text-pretty leading-relaxed">
 		{data.summary}
 	</p>
 
@@ -139,7 +139,7 @@ const softwareApplicationLd = {
 	{componentRows.length > 0 && <ComponentsSection componentRows={componentRows} locale={locale} prompt={prompt} t={t} />}
 
 	<!-- meta -->
-	<div class="rise mt-10" style="animation-delay:300ms">
+	<div class="rise anim-at-300 mt-10">
 		<p>
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">glyndor meta {slug}</span>
@@ -161,7 +161,7 @@ const softwareApplicationLd = {
 	</div>
 
 	<!-- actions -->
-	<div class="rise mt-8 flex flex-col gap-1 sm:flex-row sm:gap-8" style="animation-delay:340ms">
+	<div class="rise anim-at-340 mt-8 flex flex-col gap-1 sm:flex-row sm:gap-8">
 		{
 			url && (
 				<a
@@ -187,7 +187,7 @@ const softwareApplicationLd = {
 </article>
 
 <script>
-	document.addEventListener("astro:page-load", () => {
+	(() => {
 		function wireTabs(selector: string) {
 			const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>(selector));
 			if (tabs.length === 0) return;
@@ -216,5 +216,5 @@ const softwareApplicationLd = {
 
 		wireTabs("[data-section-tab]");
 		wireTabs("[data-chart-tab]");
-	});
+	})();
 </script>

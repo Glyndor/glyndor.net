@@ -15,6 +15,25 @@ export default defineConfig({
 		// paths, so the build output now matches what the app itself links to.
 		format: "file",
 	},
+	security: {
+		// Astro writes a <meta> policy into every page with a hash for each
+		// script and stylesheet it builds.
+		csp: {
+			algorithm: "SHA-256",
+			directives: [
+				"default-src 'self'",
+				// The grain texture and the smallest font subset are data: URLs.
+				"img-src 'self' data:",
+				"font-src 'self' data:",
+				"object-src 'none'",
+			],
+		},
+	},
+	markdown: {
+		// The highlighter colours code with style attributes, which the
+		// policy forbids.
+		syntaxHighlight: false,
+	},
 	server: {
 		port: 15694,
 	},

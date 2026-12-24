@@ -84,7 +84,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 	<div class="rise">
 		<pre aria-hidden="true" class="ascii">{banner}</pre>
 	</div>
-	<p class="rise mt-3 text-muted-foreground" style="animation-delay:60ms">
+	<p class="rise anim-at-60 mt-3 text-muted-foreground">
 		<span class="text-muted-foreground/60">//</span>
 		<span class="ml-2">{t.footer.tagline}</span>
 	</p>
@@ -94,10 +94,10 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		<!-- whoami -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type ml-2 text-foreground" style="--w:6ch;--n:6;animation-delay:.15s">whoami</span
+			<span class="type type-6 anim-at-150 ml-2 text-foreground">whoami</span
 			>
 		</p>
-		<p class="stream pb-4 text-foreground/90 glow-text" style="animation-delay:.5s">
+		<p class="stream anim-at-500 pb-4 text-foreground/90 glow-text">
 			<span class="sr-only">{t.home.console.identities[0]}</span>
 			<span
 				id="whoami-output"
@@ -110,22 +110,22 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		<!-- cat mission -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type ml-2 text-foreground" style="--w:17ch;--n:17;animation-delay:.65s"
+			<span class="type type-17 anim-at-650 ml-2 text-foreground"
 				>cat ./mission.txt</span
 			>
 		</p>
-		<p class="stream max-w-4xl pb-4 text-muted-foreground" style="animation-delay:1s">
+		<p class="stream anim-at-1000 max-w-4xl pb-4 text-muted-foreground">
 			{t.home.hero.subtitle}
 		</p>
 
 		<!-- tree -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type ml-2 text-foreground" style="--w:15ch;--n:15;animation-delay:1.15s"
+			<span class="type type-15 anim-at-1150 ml-2 text-foreground"
 				>tree ./projects</span
 			>
 		</p>
-		<div class="stream pt-1" style="animation-delay:1.5s">
+		<div class="stream anim-at-1500 pt-1">
 			<p class="text-muted-foreground">./projects</p>
 			{
 				tree.map((row) => (
@@ -172,13 +172,13 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		</div>
 
 		<!-- final prompt + actions -->
-		<p class="stream pt-7" style="animation-delay:1.7s">
+		<p class="stream anim-at-1700 pt-7">
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-muted-foreground/80"># {t.home.console.hint}</span>
 			<span class="caret" aria-hidden="true"></span>
 		</p>
 
-		<div class="stream flex flex-col gap-1 pt-2 sm:flex-row sm:gap-8" style="animation-delay:1.8s">
+		<div class="stream anim-at-1800 flex flex-col gap-1 pt-2 sm:flex-row sm:gap-8">
 			<a
 				href={localizePath("/projects", locale)}
 				class="group glitch-hover text-signal-green transition-colors hover:text-accent"
@@ -220,7 +220,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 </div>
 
 <script>
-	document.addEventListener("astro:page-load", () => {
+	(() => {
 		const el = document.getElementById("whoami-output");
 		if (!el) return;
 
@@ -259,5 +259,5 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		}
 
 		setTimeout(tick, HOLD_MS);
-	});
+	})();
 </script>

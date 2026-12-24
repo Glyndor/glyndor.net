@@ -72,20 +72,20 @@ const blogPostingLd = {
 		>
 	</a>
 
-	<p class="rise mt-6" style="animation-delay:60ms">
+	<p class="rise anim-at-60 mt-6">
 		<span class="text-accent">{prompt}</span>
 		<span class="ml-2 text-foreground">cat ./blog/{slug}.md</span>
 	</p>
 
 	{
 		entry.data.banner && (
-			<div class="rise mt-4 overflow-hidden border border-border-strong" style="animation-delay:100ms">
+			<div class="rise anim-at-100 mt-4 overflow-hidden border border-border-strong">
 				<Image src={entry.data.banner} alt="" width={1200} height={630} class="h-auto w-full" />
 			</div>
 		)
 	}
 
-	<div class="rise mt-4" style="animation-delay:140ms">
+	<div class="rise anim-at-140 mt-4">
 		<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
 			{t.blog.published} {dateFormatter.format(entry.data.date)}
 			{
@@ -125,7 +125,7 @@ const blogPostingLd = {
 		}
 	</div>
 
-	<div class="post-content rise mt-8 max-w-3xl text-pretty" style="animation-delay:200ms">
+	<div class="post-content rise anim-at-200 mt-8 max-w-3xl text-pretty">
 		<Content />
 	</div>
 </article>
