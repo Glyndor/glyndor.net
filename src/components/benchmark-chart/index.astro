@@ -1,0 +1,144 @@
+---
+import type { BenchmarkChart, ProductBenchmarks } from "@/data/benchmarks";
+import { barPercent, scaleDomain } from "@/lib/benchmark-scale";
+
+interface Props extends BenchmarkChart {
+	// Unique per page, set by the caller: one of the chart keys in the data
+	// (keyof ProductBenchmarks), so it is always a single valid id token.
+	chartKey: keyof ProductBenchmarks;
+	title: string;
+	caption?: string;
+	tableLabel: string;
+	scenarioLabel: string;
+	baseDelay?: number;
+	// Inside a tab panel the tab button already names the chart -- skip the
+	// repeated title line and the panel's own top margin.
+	compact?: boolean;
+}
+
+const {
+	chartKey,
+	title,
+	caption,
+	tableLabel,
+	scenarioLabel,
+	unit,
+	scale,
+	categories,
+	series,
+	baseDelay = 0,
+	compact = false,
+} = Astro.props;
+
+// Fixed categorical order, validated against this site's card surface
+// (#161c1c) with `dataviz` skill's validate_palette.js: all checks pass,
+// worst adjacent CVD ΔE 9.4, worst normal-vision ΔE 26.5.
+const COLORS = ["#3987e5", "#d95926", "#199e70"] as const;
+
+// The table's accessible name is the chart title. The title is visible in the
+// card, and in a tab panel it is kept as screen-reader text, so the name is the
+// same in both cases and comes from the page's dictionary, not a new string.
+// The id comes from the caller's chartKey, not from the title text, so two
+// charts on one page cannot collide and any locale's title is safe.
+const titleId = `benchmark-${chartKey}-title`;
+
+const allValues = series.flatMap((s) => s.values);
+const domain = scaleDomain(allValues, scale);
+
+function pct(v: number) {
+	return barPercent(v, domain, scale);
+}
+
+function formatValue(v: number) {
+	if (unit === "ms" && v >= 1000) {
+		return `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} s`;
+	}
+	return `${Number.isInteger(v) ? v : v.toFixed(1)} ${unit}`;
+}
+---
+
+<div class={compact ? "" : "mt-6"}>
+	<div class="flex items-baseline justify-between gap-4">
+		{
+			compact ? (
+				<span id={titleId} class="sr-only">{title}</span>
+			) : (
+				<p id={titleId} class="text-xs uppercase tracking-wider text-muted-foreground">{title}</p>
+			)
+		}
+		<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+			{
+				series.map((s, si) => (
+					<span class="flex items-center gap-1.5">
+						<svg class="size-2.5 shrink-0" aria-hidden="true">
+							<rect width="100%" height="100%" fill={COLORS[si]} />
+						</svg>
+						{s.name}
+					</span>
+				))
+			}
+		</div>
+	</div>
+	{caption && <p class="mt-1 text-xs text-muted-foreground">{caption}</p>}
+
+	<div class="mt-3 space-y-3">
+		{
+			categories.map((category, i) => (
+				<div class={`rise anim-at-${baseDelay + i * 70}`}>
+					<p class="mb-1 text-xs text-muted-foreground">{category}</p>
+					<div class="space-y-[2px]">
+						{series.map((s, si) => (
+							<div class="grid grid-cols-[1fr_auto] items-center gap-2">
+								<div class="h-[10px] bg-border-strong/50" aria-hidden="true">
+									<svg
+										class="block h-full w-full"
+										role="img"
+										aria-label={`${s.name}, ${category}: ${formatValue(s.values[i])}`}
+									>
+										<rect
+											class={`barfill anim-at-${baseDelay + i * 70 + 80}`}
+											width={`${pct(s.values[i])}%`}
+											height="100%"
+											fill={COLORS[si]}
+										/>
+									</svg>
+								</div>
+								<span class="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums">
+									{formatValue(s.values[i])}
+								</span>
+							</div>
+						))}
+					</div>
+				</div>
+			))
+		}
+	</div>
+
+	<details class="mt-3 text-xs">
+		<summary class="cursor-pointer text-muted-foreground transition-colors hover:text-accent">
+			{tableLabel}
+		</summary>
+		<div class="mt-2 overflow-x-auto" tabindex="0" role="region" aria-labelledby={titleId}>
+			<table class="w-full border-collapse text-left wrap-normal">
+				<thead>
+					<tr class="border-b border-border-strong text-muted-foreground">
+						<th class="py-1 pr-4 font-normal whitespace-nowrap">{scenarioLabel}</th>
+						{series.map((s) => (
+							<th class="py-1 pr-4 font-normal whitespace-nowrap">{s.name}</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{categories.map((category, i) => (
+						<tr class="border-b border-border/50">
+							<td class="py-1 pr-4 text-muted-foreground">{category}</td>
+							{series.map((s) => (
+								<td class="py-1 pr-4 text-foreground/90 tabular-nums">{formatValue(s.values[i])}</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	</details>
+</div>

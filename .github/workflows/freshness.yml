@@ -1,0 +1,44 @@
+name: freshness
+
+# Watches Dependabot from outside the pull requests. The reusable it calls fails
+# when Dependabot has not opened a pull request in fifteen days and the
+# repository still has something it would have proposed: a pinned action or pip
+# requirement behind its newest release, or a package ecosystem this check
+# cannot compare. A silent Dependabot reports nothing, so the silence is the
+# signal.
+#
+# It is not part of a pull request's checks on purpose. Its answer is about the
+# repository's state, not about the change: no pull request can wake Dependabot
+# up, so a red result here would block every pull request for a reason its
+# author cannot fix. It runs on a daily schedule, on pushes to develop and main,
+# and by hand. A pull request runs it only when it changes the watch itself, so
+# a change to the watch is still exercised before it merges.
+#
+# It is not a required check either, for the same reason: it goes red when
+# something outside the pull request stopped happening.
+
+on:
+  schedule:
+    # Once a day at an odd minute: GitHub queues the :00 and :30 crons together.
+    - cron: "23 6 * * *"
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/freshness.yml
+      - .github/workflows/reusable-dependabot-freshness.yml
+
+permissions: {}
+
+concurrency:
+  group: freshness-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dependabot-freshness:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-dependabot-freshness.yml
+    with:
+      max-age-days: 15

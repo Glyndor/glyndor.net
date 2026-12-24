@@ -12,6 +12,7 @@ export const en = {
 	nav: {
 		home: "Home",
 		projects: "Projects",
+		blog: "Blog",
 		support: "Support",
 		github: "GitHub",
 	},
@@ -27,6 +28,14 @@ export const en = {
 		features: "Features",
 		components: "Components",
 		componentOf: "Component of",
+		fullBenchmarks: "Full benchmarks and methodology",
+		memoryUsage: "Memory usage",
+		wallClockTime: "Wall-clock time",
+		logScaleCaption: "Log scale — each gridline is 10× the last.",
+		scenario: "scenario",
+		viewAsTable: "View as table",
+		benchmarkMetric: "Benchmark metric",
+		docSection: "Documentation section",
 	},
 	home: {
 		hero: {
@@ -43,7 +52,11 @@ export const en = {
 			secure: "all systems hardened",
 		},
 		console: {
-			identity: "Open-source, security-first infrastructure — yours to own.",
+			identities: [
+				"Open-source, security-first infrastructure — yours to own.",
+				"Self-hosted. Hardened by default.",
+				"Built to ASVS Level 3, not just claimed.",
+			],
 			hint: "select a project to inspect",
 		},
 		projects: {
@@ -62,6 +75,27 @@ export const en = {
 	projectsIndex: {
 		title: "Projects",
 		subtitle: "Open-source building blocks for self-hosted infrastructure.",
+	},
+	blog: {
+		title: "Blog",
+		subtitle: "Releases and news from across Glyndor.",
+		empty: "No posts yet.",
+		allTopics: "All",
+		backToBlog: "Back to blog",
+		published: "Published",
+		relatedProject: "About",
+		readMore: "Read post",
+		contributors: "Contributors",
+		prevPage: "Newer",
+		nextPage: "Older",
+		page: "Page",
+		pageOfSeparator: "of",
+	},
+	notFound: {
+		title: "Page not found",
+		message: "The address does not match any page on this site.",
+		home: "Back to the home page",
+		projects: "Browse the projects",
 	},
 	statuses: {
 		inDevelopment: "In development",
@@ -88,6 +122,7 @@ export const en = {
 					description:
 						"Hardened Rust daemon installed on each managed server — runs Ed25519-signed commands and reports telemetry over WireGuard + mTLS. A component of helmly, not standalone.",
 					repo: "https://github.com/Glyndor/helmly-agent",
+					status: "released" as StatusKey,
 				},
 			],
 		},
@@ -104,6 +139,11 @@ export const en = {
 			],
 			status: "released" as StatusKey,
 			repo: "https://github.com/Glyndor/podup",
+			benchmarks: {
+				highlight:
+					"Single up: 8.1 MiB / 6.0 ms, vs. 29.8 MiB / 30.4 ms for docker-compose and 52.9 MiB / 469.7 ms for podman-compose — podup runs as a static binary talking directly to the Podman service.",
+				url: "https://github.com/Glyndor/podup/blob/main/docs/benchmarks.md",
+			},
 		},
 		epistle: {
 			name: "epistle",
@@ -124,6 +164,7 @@ export const en = {
 					description:
 						"Next.js admin UI on top of the epistle API: domains, mailboxes, email security and queues. Pairs with epistle; the server stays headless.",
 					repo: "https://github.com/Glyndor/epistle-panel",
+					status: "inDevelopment" as StatusKey,
 				},
 			],
 		},
@@ -141,63 +182,6 @@ export const en = {
 			status: "released" as StatusKey,
 			url: "https://pkg.go.dev/github.com/Glyndor/authcore",
 			repo: "https://github.com/Glyndor/authcore",
-		},
-		unitpm: {
-			name: "unitpm",
-			tagline: "A drop-in PM2 alternative, systemd-native.",
-			summary:
-				"unitpm manages long-running processes on Linux without a background daemon of its own — it drives systemd directly, so supervised processes survive a unitpm crash or reboot. CLI and library, written in Go, zero-overhead by design.",
-			features: [
-				"systemd-native, no daemon of its own",
-				"Drop-in alternative to PM2 / Supervisor",
-				"CLI and library, written in Go",
-				"Zero-overhead process supervision",
-			],
-			status: "inDevelopment" as StatusKey,
-			repo: "https://github.com/Glyndor/unitpm",
-		},
-		klyradb: {
-			name: "klyradb",
-			tagline: "A desktop DB manager for Linux, like DBngin.",
-			summary:
-				"klyradb is a native desktop app for spinning up isolated PostgreSQL, MySQL, MariaDB, Redis and MongoDB instances on Linux — start, stop and inspect local databases without hand-rolling Compose files or systemd units. Engines download and run on demand.",
-			features: [
-				"PostgreSQL, MySQL, MariaDB, Redis, MongoDB",
-				"Isolated, disposable local instances",
-				"Native desktop app, no Docker required",
-				"Engines download on demand",
-			],
-			status: "released" as StatusKey,
-			url: "https://snapcraft.io/klyradb",
-			repo: "https://github.com/Glyndor/klyradb",
-		},
-		specio: {
-			name: "specio",
-			tagline: "See what a website is built with.",
-			summary:
-				"specio is a Chrome extension that detects the technologies behind any website — CMS, frameworks, analytics, CDNs, servers, fonts and more — right from the toolbar. Free, multilingual and open source: a Wappalyzer alternative with no account and no tracking.",
-			features: [
-				"CMS, framework and stack detection",
-				"Analytics, CDN and font fingerprinting",
-				"Free, multilingual, no account",
-				"Manifest V3, open source",
-			],
-			status: "released" as StatusKey,
-			repo: "https://github.com/Glyndor/specio",
-		},
-		viden: {
-			name: "viden",
-			tagline: "Find and download the video on any page.",
-			summary:
-				"viden is a Chrome extension that detects and downloads the video playing on a page — including hidden or obscured streams over progressive MP4, HLS or DASH. Free, unlimited, multilingual, and it never asks for an account.",
-			features: [
-				"Detects hidden and obscured video streams",
-				"Progressive MP4, HLS and DASH",
-				"Free and unlimited, no account",
-				"Manifest V3, multilingual",
-			],
-			status: "inDevelopment" as StatusKey,
-			repo: "https://github.com/Glyndor/viden",
 		},
 	},
 	helmlyAgent: {
@@ -238,12 +222,12 @@ export const en = {
 			"Time for development, audits and releases",
 			"Keeping every project free and open source",
 		],
-		patreon: {
-			label: "patreon",
-			description: "Monthly backing — tiers and perks.",
-			url: "https://patreon.com/Glyndor",
+		sponsors: {
+			label: "sponsors",
+			description: "Monthly or one-time backing through GitHub Sponsors.",
+			url: "https://github.com/sponsors/Jaro-c",
 		},
-		cta: "Back us on Patreon",
+		cta: "Sponsor on GitHub",
 		thanks: "Every contribution counts. Thank you.",
 	},
 	footer: {

@@ -1,6 +1,8 @@
 ---
 import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
+import { getVersion } from "@/lib/versions";
+import { cn } from "@/lib/utils";
 
 interface Props {
 	locale: Locale;
@@ -14,20 +16,19 @@ const projectKeys = [
 	"helmly",
 	"epistle",
 	"authcore",
-	"unitpm",
-	"klyradb",
-	"specio",
-	"viden",
 ] as const;
+const versionFor = (repo: string) => getVersion(repo.replace("https://github.com/", ""));
+
 const projects = projectKeys.map((key, index) => ({
 	key,
 	index: String(index + 1).padStart(2, "0"),
+	version: versionFor(t.projects[key].repo),
 	...t.projects[key],
 }));
 
 const dotClass = (status: string) =>
 	status === "released"
-		? "bg-signal-green text-signal-green"
+		? "bg-signal-green text-signal-green dot-pulse"
 		: status === "comingSoon"
 			? "bg-accent text-accent"
 			: "bg-signal-amber text-signal-amber";
@@ -37,68 +38,98 @@ const prompt = "guest@glyndor:~$";
 
 <section class="w-full px-4 py-16 sm:px-8 lg:px-16 xl:px-24">
 	<div class="w-full">
+		<h1 class="sr-only">{t.projectsIndex.title}</h1>
 		<!-- command -->
 		<p class="rise text-sm">
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">cd ~/projects && ls -l</span>
 		</p>
-		<p class="rise mt-2 pl-4 text-sm text-muted-foreground" style="animation-delay:80ms">
+		<p class="rise anim-at-80 mt-2 pl-4 text-sm text-muted-foreground">
 			# {t.projectsIndex.subtitle}
 		</p>
-		<p
-			class="rise mt-1 pl-4 text-xs text-muted-foreground/70"
-			style="animation-delay:120ms"
-		>
+		<p class="rise anim-at-120 mt-1 pl-4 text-xs text-muted-foreground">
 			total {projects.length}
 		</p>
 
-		<div
-			class="rise mt-5 divide-y divide-border border-y border-border text-sm"
-			style="animation-delay:160ms"
-		>
+		<div class="rise anim-at-160 mt-5 divide-y divide-border-strong border-y border-border-strong text-sm">
 			{
 				projects.map((project) => (
-					<a
-						href={localizePath(`/projects/${project.key}`, locale)}
-						class="group grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 px-2 py-6 transition-colors hover:bg-accent-soft sm:grid-cols-[1.5rem_9rem_1fr_auto]"
-					>
-						<span class="text-muted-foreground/60">{project.index}</span>
-						<span class="flex items-center gap-2 font-semibold text-foreground group-hover:text-accent">
-							<span
-								class={`size-2 rounded-full shadow-[0_0_8px_currentColor] ${dotClass(project.status)}`}
-							/>
-							{project.key}/
-						</span>
-						<span class="col-span-2 text-muted-foreground sm:col-span-1">
-							{project.tagline}
-							{"components" in project &&
-								project.components.map((c) => (
-									<span class="ml-2 whitespace-nowrap text-xs text-muted-foreground/70">
-										+{c.name}
-									</span>
-								))}
-						</span>
-						<span class="hidden self-center text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-accent sm:inline">
-							{t.statuses[project.status]}
-						</span>
-					</a>
+					<>
+						<a
+							href={localizePath(`/projects/${project.key}`, locale)}
+							class="group grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 px-2 py-6 transition-colors hover:bg-accent-soft sm:grid-cols-[1.5rem_9rem_1fr_auto]"
+						>
+							<span class="text-muted-foreground">{project.index}</span>
+							<span class="flex items-center gap-2 font-semibold text-foreground group-hover:text-accent">
+								<span
+									class={cn(
+										"size-2 rounded-full shadow-[0_0_8px_currentColor]",
+										dotClass(project.status),
+									)}
+								/>
+								{project.key}/
+							</span>
+							<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">{project.tagline}</span>
+							<span class="hidden self-center whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-accent sm:inline">
+								{t.statuses[project.status]}
+								{project.version && (
+									<>
+										{" · "}
+										<span class="font-semibold text-accent">{project.version}</span>
+									</>
+								)}
+							</span>
+						</a>
+						{"components" in project &&
+							project.components.map((c) => {
+								const cVersion = c.status ? versionFor(c.repo) : null;
+								return (
+									<a
+										href={localizePath(`/projects/${c.name}`, locale)}
+										class="group grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 py-3 pr-2 pl-8 transition-colors hover:bg-accent-soft sm:grid-cols-[1.5rem_9rem_1fr_auto]"
+									>
+										<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">└──</span>
+										<span class="flex items-center gap-2 text-muted-foreground group-hover:text-accent">
+											{c.status && (
+												<span
+													class={cn(
+														"size-1.5 rounded-full shadow-[0_0_6px_currentColor]",
+														dotClass(c.status),
+													)}
+												/>
+											)}
+											{c.name}
+										</span>
+										<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
+											{c.description}
+										</span>
+										<span class="hidden self-center whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-accent sm:inline">
+											{c.status && t.statuses[c.status]}
+											{cVersion && (
+												<>
+													{" · "}
+													<span class="font-semibold text-accent">{cVersion}</span>
+												</>
+											)}
+										</span>
+									</a>
+								);
+							})}
+					</>
 				))
 			}
 		</div>
 
 		<!-- showcase -->
-		<p class="rise mt-12 text-sm" style="animation-delay:220ms">
+		<h2 class="rise anim-at-220 mt-12 text-sm">
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls -l ~/showcase</span>
-		</p>
-		<p class="rise mt-2 pl-4 text-xs text-muted-foreground/70" style="animation-delay:260ms">
+		</h2>
+		<p class="rise anim-at-260 mt-2 pl-4 text-xs text-muted-foreground">
 			# {t.home.showcase.heading.toLowerCase()}
 		</p>
 
-		<div
-			class="rise mt-4 border-y border-border px-2 py-6 text-sm text-muted-foreground/70"
-			style="animation-delay:300ms"
-		>
+		<div class="rise anim-at-300 mt-4 border-y border-border-strong px-2 py-6 text-sm text-muted-foreground">
 			total 0 — {t.home.showcase.subheading}
 		</div>
 	</div>

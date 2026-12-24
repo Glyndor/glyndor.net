@@ -2,6 +2,7 @@
 import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
 import { getVersion } from "@/lib/versions";
+import { cn } from "@/lib/utils";
 
 interface Props {
 	locale: Locale;
@@ -11,106 +12,62 @@ const { locale } = Astro.props;
 const t = getDictionary(locale);
 
 const prompt = "guest@glyndor:~$";
-const podupVersion = getVersion("Glyndor/podup");
 
 const dotClass = (status: string) =>
 	status === "released"
-		? "text-signal-green"
+		? "text-signal-green dot-pulse"
 		: status === "comingSoon"
 			? "text-accent"
 			: "text-signal-amber";
+
+// Release tags come from src/data/versions.json (kept fresh by version-bump
+// CI), keyed by "<owner>/<repo>" -- same source project/index.astro reads.
+const versionFor = (repo: string) => getVersion(repo.replace("https://github.com/", ""));
 
 const podup = t.projects.podup;
 const helmly = t.projects.helmly;
 const epistle = t.projects.epistle;
 const authcore = t.projects.authcore;
-const unitpm = t.projects.unitpm;
-const klyradb = t.projects.klyradb;
-const specio = t.projects.specio;
-const viden = t.projects.viden;
+
+const projectRow = (
+	c: string,
+	slug: string,
+	project: { tagline: string; status: (typeof podup)["status"]; repo: string },
+) => ({
+	c,
+	name: `${slug}/`,
+	href: localizePath(`/projects/${slug}`, locale),
+	desc: project.tagline,
+	component: false,
+	status: t.statuses[project.status],
+	version: versionFor(project.repo),
+	dot: dotClass(project.status),
+});
+
+const componentRow = (
+	c: string,
+	slug: string,
+	desc: string,
+	component: { status?: (typeof podup)["status"]; repo: string },
+) => ({
+	c,
+	name: slug,
+	href: localizePath(`/projects/${slug}`, locale),
+	desc,
+	component: true,
+	status: component.status ? t.statuses[component.status] : undefined,
+	version: component.status ? versionFor(component.repo) : null,
+	dot: component.status ? dotClass(component.status) : undefined,
+});
 
 // Precomputed `tree ./projects` rows.
 const tree = [
-	{
-		c: "├──",
-		name: "podup/",
-		href: localizePath("/projects/podup", locale),
-		desc: podup.tagline,
-		status: t.statuses[podup.status],
-		version: podupVersion,
-		versionRepo: "Glyndor/podup",
-		dot: dotClass(podup.status),
-	},
-	{
-		c: "├──",
-		name: "helmly/",
-		href: localizePath("/projects/helmly", locale),
-		desc: helmly.tagline,
-		status: t.statuses[helmly.status],
-		dot: dotClass(helmly.status),
-	},
-	{
-		c: "│   └──",
-		name: "helmly-agent",
-		href: localizePath("/projects/helmly-agent", locale),
-		desc: t.home.tree.helmlyAgent,
-		component: true,
-	},
-	{
-		c: "├──",
-		name: "epistle/",
-		href: localizePath("/projects/epistle", locale),
-		desc: epistle.tagline,
-		status: t.statuses[epistle.status],
-		dot: dotClass(epistle.status),
-	},
-	{
-		c: "│   └──",
-		name: "epistle-panel",
-		href: localizePath("/projects/epistle-panel", locale),
-		desc: t.home.tree.epistlePanel,
-		component: true,
-	},
-	{
-		c: "├──",
-		name: "authcore/",
-		href: localizePath("/projects/authcore", locale),
-		desc: authcore.tagline,
-		status: t.statuses[authcore.status],
-		dot: dotClass(authcore.status),
-	},
-	{
-		c: "├──",
-		name: "unitpm/",
-		href: localizePath("/projects/unitpm", locale),
-		desc: unitpm.tagline,
-		status: t.statuses[unitpm.status],
-		dot: dotClass(unitpm.status),
-	},
-	{
-		c: "├──",
-		name: "klyradb/",
-		href: localizePath("/projects/klyradb", locale),
-		desc: klyradb.tagline,
-		status: t.statuses[klyradb.status],
-		dot: dotClass(klyradb.status),
-	},
-	{
-		c: "├──",
-		name: "specio/",
-		href: localizePath("/projects/specio", locale),
-		desc: specio.tagline,
-		status: t.statuses[specio.status],
-		dot: dotClass(specio.status),
-	},
-	{
-		c: "└──",
-		name: "viden/",
-		href: localizePath("/projects/viden", locale),
-		desc: viden.tagline,
-		status: t.statuses[viden.status],
-		dot: dotClass(viden.status),
-	},
+	projectRow("├──", "podup", podup),
+	projectRow("├──", "helmly", helmly),
+	componentRow("│   └──", "helmly-agent", t.home.tree.helmlyAgent, helmly.components[0]),
+	projectRow("├──", "epistle", epistle),
+	componentRow("│   └──", "epistle-panel", t.home.tree.epistlePanel, epistle.components[0]),
+	projectRow("└──", "authcore", authcore),
 ];
 
 const banner = ` ██████╗ ██╗  ██╗   ██╗███╗   ██╗██████╗  ██████╗ ██████╗
@@ -127,9 +84,9 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 	<div class="rise">
 		<pre aria-hidden="true" class="ascii">{banner}</pre>
 	</div>
-	<p class="rise mt-3 text-muted-foreground" style="animation-delay:60ms">
-		<span class="text-muted-foreground/60">//</span>
-		{t.footer.tagline}
+	<p class="rise anim-at-60 mt-3 text-muted-foreground">
+		<span class="text-muted-foreground">//</span>
+		<span class="ml-2">{t.footer.tagline}</span>
 	</p>
 
 	<!-- session -->
@@ -137,51 +94,64 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		<!-- whoami -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type ml-2 text-foreground" style="--w:6ch;--n:6;animation-delay:.3s">whoami</span
+			<span class="type type-6 anim-at-150 ml-2 text-foreground">whoami</span
 			>
 		</p>
-		<p class="stream pb-4 text-foreground/90 glow-text" style="animation-delay:.9s">
-			{t.home.console.identity}
+		<p class="stream anim-at-500 pb-4 text-foreground/90 glow-text">
+			<span class="sr-only">{t.home.console.identities[0]}</span>
+			<span
+				id="whoami-output"
+				aria-hidden="true"
+				data-phrases={JSON.stringify(t.home.console.identities)}
+				>{t.home.console.identities[0]}</span
+			><span class="cursor-blink" aria-hidden="true"></span>
 		</p>
 
 		<!-- cat mission -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type ml-2 text-foreground" style="--w:17ch;--n:17;animation-delay:1.2s"
+			<span class="type type-17 anim-at-650 ml-2 text-foreground"
 				>cat ./mission.txt</span
 			>
 		</p>
-		<p class="stream max-w-4xl pb-4 text-muted-foreground" style="animation-delay:1.85s">
+		<p class="stream anim-at-1000 max-w-4xl pb-4 text-muted-foreground">
 			{t.home.hero.subtitle}
 		</p>
 
 		<!-- tree -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type ml-2 text-foreground" style="--w:15ch;--n:15;animation-delay:2.15s"
+			<span class="type type-15 anim-at-1150 ml-2 text-foreground"
 				>tree ./projects</span
 			>
 		</p>
-		<div class="stream pt-1" style="animation-delay:2.75s">
+		<div class="stream anim-at-1500 pt-1">
 			<p class="text-muted-foreground">./projects</p>
 			{
 				tree.map((row) => (
 					<a
 						href={row.href}
-						class="group grid grid-cols-[auto_1fr] gap-x-2 py-1 hover:bg-accent-soft sm:grid-cols-[5.5rem_11rem_1fr_auto]"
+						class="group grid grid-cols-[auto_1fr] items-center gap-x-2 py-1 hover:bg-accent-soft sm:grid-cols-[5.5rem_11rem_1fr_auto]"
 					>
-						<span class="whitespace-pre text-muted-foreground/50">{row.c} </span>
+						<span class="whitespace-pre text-muted-foreground">{row.c} </span>
 						<span
 							class={
 								row.component
-									? "text-muted-foreground group-hover:text-accent"
-									: "font-semibold text-foreground group-hover:text-accent"
+									? "flex items-center text-muted-foreground group-hover:text-accent"
+									: "flex items-center font-semibold text-foreground group-hover:text-accent"
 							}
 						>
-							{!row.component && <span class={`${row.dot} mr-1`}>●</span>}
+							{row.dot && (
+								<span
+									class={cn(
+										"mr-1.5 inline-block size-2 rounded-full bg-current shadow-[0_0_8px_currentColor]",
+										row.dot,
+									)}
+								/>
+							)}
 							{row.name}
 						</span>
-						<span class="col-span-2 truncate text-muted-foreground/80 sm:col-span-1">
+						<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
 							{row.desc}
 						</span>
 						{row.status && (
@@ -190,7 +160,7 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 								{row.version && (
 									<>
 										{" · "}
-										{row.version}
+										<span class="font-semibold text-accent">{row.version}</span>
 									</>
 								)}
 								]
@@ -202,35 +172,35 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		</div>
 
 		<!-- final prompt + actions -->
-		<p class="stream pt-7" style="animation-delay:3.1s">
+		<p class="stream anim-at-1700 pt-7">
 			<span class="text-accent">{prompt}</span>
-			<span class="ml-2 text-muted-foreground/70"># {t.home.console.hint}</span>
+			<span class="ml-2 text-muted-foreground"># {t.home.console.hint}</span>
 			<span class="caret" aria-hidden="true"></span>
 		</p>
 
-		<div class="stream flex flex-col gap-1 pt-2 sm:flex-row sm:gap-8" style="animation-delay:3.3s">
+		<div class="stream anim-at-1800 flex flex-col gap-1 pt-2 sm:flex-row sm:gap-8">
 			<a
 				href={localizePath("/projects", locale)}
-				class="group text-foreground transition-colors hover:text-accent"
+				class="group glitch-hover py-px text-signal-green transition-colors hover:text-accent"
 			>
-				<span class="text-accent">$</span> ./explore --projects
-				<span class="text-muted-foreground/50 transition-colors group-hover:text-accent"
+				<span class="text-signal-green">$</span> ./explore --projects
+				<span class="text-muted-foreground transition-colors group-hover:text-accent"
 					>→</span
 				>
 			</a>
 			<a
 				href="https://github.com/Glyndor"
 				target="_blank" rel="noopener"
-				class="group text-muted-foreground transition-colors hover:text-foreground"
+				class="group glitch-hover py-px text-muted-foreground transition-colors hover:text-foreground"
 			>
-				<span class="text-accent">$</span> git clone github.com/Glyndor
+				<span class="text-muted-foreground">$</span> git clone github.com/Glyndor
 			</a>
 			<a
 				href={localizePath("/support", locale)}
-				class="group text-muted-foreground transition-colors hover:text-accent"
+				class="group glitch-hover py-px text-signal-amber transition-colors hover:text-accent"
 			>
-				<span class="text-accent">$</span> glyndor support
-				<span class="text-muted-foreground/50 transition-colors group-hover:text-accent">♥</span>
+				<span class="text-signal-amber">$</span> glyndor support{" "}
+				<span class="transition-colors group-hover:text-accent">♥</span>
 			</a>
 		</div>
 	</div>
@@ -242,9 +212,52 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 			<span class="ml-2 text-foreground">systemctl list-units --type=service glyndor-*</span>
 		</p>
 		<div class="mt-3 space-y-1">
-			<p class="text-muted-foreground/70"># {t.home.showcase.heading}</p>
+			<p class="text-muted-foreground"># {t.home.showcase.heading}</p>
 			<p class="max-w-2xl text-muted-foreground">{t.home.showcase.subheading}</p>
-			<p class="pt-2 text-muted-foreground/50">0 loaded units listed.</p>
+			<p class="flicker-alert pt-2 text-signal-red">0 loaded units listed.</p>
 		</div>
 	</div>
 </div>
+
+<script>
+	(() => {
+		const el = document.getElementById("whoami-output");
+		if (!el) return;
+
+		const phrases = JSON.parse(el.dataset.phrases ?? "[]") as string[];
+		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		if (phrases.length < 2 || reduceMotion) return;
+
+		const TYPE_MS = 45;
+		const DELETE_MS = 25;
+		const HOLD_MS = 2400;
+		let phraseIndex = 0;
+		let charIndex = phrases[0].length;
+		let deleting = false;
+
+		function tick() {
+			const current = phrases[phraseIndex];
+			if (!deleting) {
+				charIndex++;
+				if (charIndex > current.length) {
+					deleting = true;
+					setTimeout(tick, HOLD_MS);
+					return;
+				}
+			} else {
+				charIndex--;
+				if (charIndex < 0) {
+					deleting = false;
+					phraseIndex = (phraseIndex + 1) % phrases.length;
+					charIndex = 0;
+					setTimeout(tick, 300);
+					return;
+				}
+			}
+			if (el) el.textContent = current.slice(0, charIndex);
+			setTimeout(tick, deleting ? DELETE_MS : TYPE_MS);
+		}
+
+		setTimeout(tick, HOLD_MS);
+	})();
+</script>

@@ -1,0 +1,131 @@
+---
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+import { canonicalUrl } from "@/lib/url";
+import type { CollectionEntry } from "astro:content";
+import { render } from "astro:content";
+import { getImage, Image } from "astro:assets";
+
+interface Props {
+	locale: Locale;
+	slug: string;
+	entry: CollectionEntry<"blog">;
+}
+
+const { locale, slug, entry } = Astro.props;
+const t = getDictionary(locale);
+const prompt = "guest@glyndor:~$";
+const { Content } = await render(entry);
+// timeZone: "UTC" -- see blog-index for why.
+const dateFormatter = new Intl.DateTimeFormat(locale, {
+	year: "numeric",
+	month: "long",
+	day: "numeric",
+	timeZone: "UTC",
+});
+
+const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
+const bannerImage = entry.data.banner
+	? await getImage({ src: entry.data.banner, width: 1200, format: "webp" })
+	: null;
+const blogPostingLd = {
+	"@context": "https://schema.org",
+	"@type": "BlogPosting",
+	headline: entry.data.title,
+	description: entry.data.description,
+	datePublished: entry.data.date.toISOString(),
+	dateModified: entry.data.date.toISOString(),
+	inLanguage: locale,
+	url: canonical,
+	mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+	...(bannerImage ? { image: new URL(bannerImage.src, Astro.site).href } : {}),
+	...(entry.data.project
+		? { about: { "@type": "SoftwareApplication", name: entry.data.project } }
+		: {}),
+	author: { "@type": "Organization", name: t.site.name, url: "https://glyndor.net" },
+	...(entry.data.contributors && entry.data.contributors.length > 0
+		? {
+				contributor: entry.data.contributors.map((username) => ({
+					"@type": "Person",
+					name: username,
+					url: `https://github.com/${username.replace(/\[bot\]$/, "")}`,
+				})),
+			}
+		: {}),
+	publisher: {
+		"@type": "Organization",
+		name: t.site.name,
+		logo: { "@type": "ImageObject", url: new URL("/icon.png", Astro.site).href },
+	},
+};
+---
+
+<script type="application/ld+json" is:inline set:html={JSON.stringify(blogPostingLd)} />
+
+<article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
+	<a
+		href={localizePath("/blog", locale)}
+		class="rise group inline-block py-px text-muted-foreground transition-colors hover:text-foreground"
+	>
+		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground"
+			># {t.blog.backToBlog}</span
+		>
+	</a>
+
+	<p class="rise anim-at-60 mt-6">
+		<span class="text-accent">{prompt}</span>
+		<span class="ml-2 text-foreground">cat ./blog/{slug}.md</span>
+	</p>
+
+	{
+		entry.data.banner && (
+			<div class="rise anim-at-100 mt-4 overflow-hidden border border-border-strong">
+				<Image src={entry.data.banner} alt="" width={1200} height={630} class="h-auto w-full" />
+			</div>
+		)
+	}
+
+	<div class="rise anim-at-140 mt-4">
+		<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+			{t.blog.published} {dateFormatter.format(entry.data.date)}
+			{
+				entry.data.project && (
+					<>
+						<span class="text-muted-foreground">·</span>
+						{t.blog.relatedProject}{" "}
+						<a
+							href={localizePath(`/projects/${entry.data.project}`, locale)}
+							class="text-accent transition-colors hover:underline"
+						>
+							{entry.data.project}
+						</a>
+					</>
+				)
+			}
+		</p>
+		<h1 class="mt-3 text-3xl font-semibold sm:text-4xl">{entry.data.title}</h1>
+		{
+			entry.data.contributors && entry.data.contributors.length > 0 && (
+				<p class="mt-2 text-xs text-muted-foreground">
+					{t.blog.contributors}{" "}
+					{entry.data.contributors.map((username, i) => (
+						<>
+							{i > 0 && ", "}
+							<a
+								href={`https://github.com/${username.replace(/\[bot\]$/, "")}`}
+								target="_blank" rel="noopener"
+								class="text-accent transition-colors hover:underline"
+							>
+								{username}
+							</a>
+						</>
+					))}
+				</p>
+			)
+		}
+	</div>
+
+	<div class="post-content rise anim-at-200 mt-8 max-w-3xl text-pretty">
+		<Content />
+	</div>
+</article>

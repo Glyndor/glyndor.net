@@ -7,6 +7,9 @@ node_modules/
 # generated types
 .astro/
 
+# deploy tool cache
+.wrangler/
+
 # environment
 .env
 .env.*

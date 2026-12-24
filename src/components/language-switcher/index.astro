@@ -1,7 +1,7 @@
 ---
 import ChevronDown from "@/components/icons/chevron-down/index.astro";
 import type { Locale } from "@/lib/i18n";
-import { localeNames, localizePath, locales, stripLocale } from "@/lib/i18n";
+import { getDictionary, localeNames, localizePath, locales, stripLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -14,7 +14,7 @@ const basePath = stripLocale(Astro.url.pathname);
 
 <details class="group relative font-mono text-xs">
 	<summary
-		class="flex cursor-pointer list-none items-center gap-2 rounded-md border border-border-strong bg-card/60 px-2.5 py-1.5 backdrop-blur transition-colors hover:border-accent/40 [&::-webkit-details-marker]:hidden"
+		class="flex cursor-pointer list-none items-center gap-1 rounded-md border border-border-strong bg-card/60 px-2 py-1.5 backdrop-blur transition-colors hover:border-accent/40 sm:gap-2 sm:px-2.5 [&::-webkit-details-marker]:hidden"
 	>
 		<img
 			src={`/flags/${locale}.svg`}
@@ -23,7 +23,10 @@ const basePath = stripLocale(Astro.url.pathname);
 			height="18"
 			class="size-[18px] shrink-0 rounded-full ring-1 ring-border-strong"
 		/>
-		<span class="uppercase tracking-[0.15em] text-foreground">{locale}</span>
+		<span class="sr-only">{getDictionary(locale).language.label}: </span>
+		<span class="sr-only md:not-sr-only md:uppercase md:tracking-[0.15em] md:text-foreground">
+			{locale}
+		</span>
 		<ChevronDown
 			class="size-3 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
 		/>
@@ -43,7 +46,7 @@ const basePath = stripLocale(Astro.url.pathname);
 						class={cn(
 							"flex items-center gap-2.5 rounded px-2.5 py-2 transition-colors",
 							active
-								? "bg-accent-soft text-foreground"
+								? "bg-accent-soft text-foreground hover:underline underline-offset-4"
 								: "text-muted-foreground hover:bg-background hover:text-foreground",
 						)}
 					>
@@ -55,7 +58,7 @@ const basePath = stripLocale(Astro.url.pathname);
 							class="size-[18px] shrink-0 rounded-full ring-1 ring-border-strong"
 						/>
 						<span class="tracking-wide">{localeNames[target]}</span>
-						{active && <span class="ml-auto text-accent">●</span>}
+						{active && <span class="ml-auto text-accent" aria-hidden="true">●</span>}
 					</a>
 				);
 			})

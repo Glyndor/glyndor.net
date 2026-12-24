@@ -1,0 +1,71 @@
+---
+import { localizePath } from "@/lib/i18n";
+import type { Dictionary, Locale } from "@/lib/i18n";
+import type { StatusKey } from "@/lib/i18n/en";
+import { cn } from "@/lib/utils";
+import { dotClass } from "./status-dot";
+
+interface Props {
+	componentRows: {
+		name: string;
+		description: string;
+		repo: string;
+		status?: StatusKey;
+		version: string | null;
+	}[];
+	locale: Locale;
+	prompt: string;
+	t: Dictionary;
+}
+
+const { componentRows, locale, prompt, t } = Astro.props;
+---
+
+<div class="rise anim-at-260 mt-10">
+	<p>
+		<span class="text-accent">{prompt}</span>
+		<span class="ml-2 text-foreground">ls ./components</span>
+	</p>
+	<div class="mt-2 space-y-1">
+		{componentRows.map((component, i) => (
+			<a
+				href={localizePath(`/projects/${component.name}`, locale)}
+				class="group grid grid-cols-[auto_1fr] items-center gap-x-2 hover:bg-accent-soft sm:grid-cols-[auto_9rem_1fr_auto]"
+			>
+				<span class="whitespace-pre text-muted-foreground">
+					{i === componentRows.length - 1 ? "└──" : "├──"}{" "}
+				</span>
+				<span class="flex items-center font-semibold text-foreground group-hover:text-accent">
+					{component.status && (
+						<span
+							class={cn(
+								"mr-1.5 inline-block size-2 rounded-full bg-current shadow-[0_0_8px_currentColor]",
+								dotClass(component.status),
+							)}
+						/>
+					)}
+					{component.name}
+				</span>
+				<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
+					{component.description}
+				</span>
+				<span class="hidden whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground sm:inline">
+					{component.status ? (
+						<>
+							[{t.statuses[component.status]}
+							{component.version && (
+								<>
+									{" · "}
+									<span class="font-semibold text-accent">{component.version}</span>
+								</>
+							)}
+							]
+						</>
+					) : (
+						`[${t.common.viewProject}]`
+					)}
+				</span>
+			</a>
+		))}
+	</div>
+</div>

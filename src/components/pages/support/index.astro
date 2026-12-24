@@ -9,7 +9,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = getDictionary(locale);
 const s = t.support;
-const host = s.patreon.url.replace("https://", "");
+const host = s.sponsors.url.replace("https://", "");
 const prompt = "guest@glyndor:~$";
 ---
 
@@ -18,15 +18,15 @@ const prompt = "guest@glyndor:~$";
 		<span class="text-accent">{prompt}</span>
 		<span class="ml-2 text-foreground">glyndor support</span>
 	</p>
-	<h1 class="rise mt-4 text-3xl font-semibold sm:text-4xl" style="animation-delay:60ms">
+	<h1 class="rise anim-at-60 mt-4 text-3xl font-semibold sm:text-4xl">
 		{s.title}
 	</h1>
-	<p class="rise mt-4 max-w-3xl text-muted-foreground" style="animation-delay:120ms">
+	<p class="rise anim-at-120 mt-4 max-w-3xl text-muted-foreground">
 		{s.intro}
 	</p>
 
 	<!-- what it funds -->
-	<div class="rise mt-10" style="animation-delay:180ms">
+	<div class="rise anim-at-180 mt-10">
 		<p>
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">cat ./why.txt</span>
@@ -43,22 +43,22 @@ const prompt = "guest@glyndor:~$";
 	</div>
 
 	<!-- channels -->
-	<div class="rise mt-10" style="animation-delay:240ms">
+	<div class="rise anim-at-240 mt-10">
 		<p>
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls ~/support</span>
 		</p>
 		<a
-			href={s.patreon.url}
+			href={s.sponsors.url}
 			target="_blank" rel="noopener"
 			class="group mt-2 grid grid-cols-[auto_1fr] gap-x-2 hover:bg-accent-soft sm:grid-cols-[auto_8rem_1fr_auto]"
 		>
-			<span class="whitespace-pre text-muted-foreground/50">└── </span>
+			<span class="whitespace-pre text-muted-foreground">└── </span>
 			<span class="font-semibold text-foreground group-hover:text-accent">
-				{s.patreon.label}/
+				{s.sponsors.label}/
 			</span>
-			<span class="col-span-2 text-muted-foreground/80 sm:col-span-1">
-				{s.patreon.description}
+			<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
+				{s.sponsors.description}
 			</span>
 			<span class="hidden whitespace-nowrap text-xs text-muted-foreground transition-colors group-hover:text-accent sm:inline">
 				[open ↗]
@@ -67,15 +67,15 @@ const prompt = "guest@glyndor:~$";
 	</div>
 
 	<!-- cta -->
-	<div class="rise mt-10" style="animation-delay:300ms">
+	<div class="rise anim-at-300 mt-10">
 		<a
-			href={s.patreon.url}
+			href={s.sponsors.url}
 			target="_blank" rel="noopener"
 			class="group text-foreground transition-colors hover:text-accent"
 		>
 			<span class="text-accent">$</span> open {host}
-			<span class="text-muted-foreground/50 transition-colors group-hover:text-accent">↗</span>
+			<span class="text-muted-foreground transition-colors group-hover:text-accent">↗</span>
 		</a>
-		<p class="mt-4 text-muted-foreground/70"># {s.thanks}</p>
+		<p class="mt-4 text-muted-foreground"># {s.thanks}</p>
 	</div>
 </section>

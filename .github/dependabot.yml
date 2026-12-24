@@ -10,6 +10,11 @@ updates:
       - "type:deps"
     open-pull-requests-limit: 10
     target-branch: "develop"
+    # The type check (astro check) does not support TypeScript 7 yet, so hold
+    # TypeScript at 6.x. Remove this entry once astro check supports TypeScript 7.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -11,6 +11,7 @@ export const es: Dictionary = {
 	nav: {
 		home: "Inicio",
 		projects: "Proyectos",
+		blog: "Blog",
 		support: "Apoyar",
 		github: "GitHub",
 	},
@@ -26,6 +27,14 @@ export const es: Dictionary = {
 		features: "Características",
 		components: "Componentes",
 		componentOf: "Componente de",
+		fullBenchmarks: "Ver todos los benchmarks y la metodología",
+		memoryUsage: "Uso de memoria",
+		wallClockTime: "Tiempo real de ejecución",
+		logScaleCaption: "Escala logarítmica — cada línea es 10× la anterior.",
+		scenario: "escenario",
+		viewAsTable: "Ver como tabla",
+		benchmarkMetric: "Métrica del benchmark",
+		docSection: "Sección de documentación",
 	},
 	home: {
 		hero: {
@@ -42,7 +51,11 @@ export const es: Dictionary = {
 			secure: "todo endurecido",
 		},
 		console: {
-			identity: "Infraestructura de código abierto y centrada en seguridad — tuya.",
+			identities: [
+				"Infraestructura de código abierto y centrada en seguridad — tuya.",
+				"Autoalojada. Reforzada por defecto.",
+				"Construida a nivel ASVS 3, no solo prometida.",
+			],
 			hint: "selecciona un proyecto para inspeccionar",
 		},
 		projects: {
@@ -63,6 +76,27 @@ export const es: Dictionary = {
 	projectsIndex: {
 		title: "Proyectos",
 		subtitle: "Piezas de código abierto para armar tu infraestructura autoalojada.",
+	},
+	blog: {
+		title: "Blog",
+		subtitle: "Lanzamientos y noticias de todo Glyndor.",
+		empty: "Todavía no hay publicaciones.",
+		allTopics: "Todos",
+		backToBlog: "Volver al blog",
+		published: "Publicado",
+		relatedProject: "Sobre",
+		readMore: "Leer publicación",
+		contributors: "Colaboradores",
+		prevPage: "Más recientes",
+		nextPage: "Más antiguas",
+		page: "Página",
+		pageOfSeparator: "de",
+	},
+	notFound: {
+		title: "Página no encontrada",
+		message: "La dirección no corresponde a ninguna página de este sitio.",
+		home: "Volver al inicio",
+		projects: "Ver los proyectos",
 	},
 	statuses: {
 		inDevelopment: "En desarrollo",
@@ -89,6 +123,7 @@ export const es: Dictionary = {
 					description:
 						"Daemon en Rust endurecido instalado en cada servidor gestionado — ejecuta comandos firmados con Ed25519 y reporta telemetría por WireGuard + mTLS. Es componente de helmly, no funciona solo.",
 					repo: "https://github.com/Glyndor/helmly-agent",
+					status: "released",
 				},
 			],
 		},
@@ -105,6 +140,11 @@ export const es: Dictionary = {
 			],
 			status: "released",
 			repo: "https://github.com/Glyndor/podup",
+			benchmarks: {
+				highlight:
+					"Un solo up: 8.1 MiB / 6.0 ms, contra 29.8 MiB / 30.4 ms de docker-compose y 52.9 MiB / 469.7 ms de podman-compose — podup corre como un binario estático que habla directo con el servicio de Podman.",
+				url: "https://github.com/Glyndor/podup/blob/main/docs/benchmarks.md",
+			},
 		},
 		epistle: {
 			name: "epistle",
@@ -125,6 +165,7 @@ export const es: Dictionary = {
 					description:
 						"UI de administración en Next.js sobre la API de epistle: dominios, buzones, seguridad de correo y colas. Acompaña a epistle; el servidor sigue headless.",
 					repo: "https://github.com/Glyndor/epistle-panel",
+					status: "inDevelopment",
 				},
 			],
 		},
@@ -142,63 +183,6 @@ export const es: Dictionary = {
 			status: "released",
 			url: "https://pkg.go.dev/github.com/Glyndor/authcore",
 			repo: "https://github.com/Glyndor/authcore",
-		},
-		unitpm: {
-			name: "unitpm",
-			tagline: "Una alternativa a PM2, nativa de systemd.",
-			summary:
-				"unitpm administra procesos de larga duración en Linux sin un daemon propio en segundo plano — controla systemd directamente, así que los procesos supervisados sobreviven a un cierre de unitpm o a un reinicio. CLI y librería, escrito en Go, sin sobrecarga por diseño.",
-			features: [
-				"Nativo de systemd, sin daemon propio",
-				"Alternativa directa a PM2 / Supervisor",
-				"CLI y librería, escrito en Go",
-				"Supervisión de procesos sin sobrecarga",
-			],
-			status: "inDevelopment",
-			repo: "https://github.com/Glyndor/unitpm",
-		},
-		klyradb: {
-			name: "klyradb",
-			tagline: "Un gestor de bases de datos de escritorio, como DBngin.",
-			summary:
-				"klyradb es una app de escritorio nativa para levantar instancias aisladas de PostgreSQL, MySQL, MariaDB, Redis y MongoDB en Linux — inicia, detén e inspecciona bases de datos locales sin armar archivos Compose ni unidades de systemd a mano. Los motores se descargan y corren bajo demanda.",
-			features: [
-				"PostgreSQL, MySQL, MariaDB, Redis, MongoDB",
-				"Instancias locales, aisladas y desechables",
-				"App de escritorio nativa, sin Docker",
-				"Motores que se descargan bajo demanda",
-			],
-			status: "released",
-			url: "https://snapcraft.io/klyradb",
-			repo: "https://github.com/Glyndor/klyradb",
-		},
-		specio: {
-			name: "specio",
-			tagline: "Descubre con qué está hecho un sitio web.",
-			summary:
-				"specio es una extensión de Chrome que detecta las tecnologías detrás de cualquier sitio web — CMS, frameworks, analítica, CDNs, servidores, fuentes y más — directo desde la barra de herramientas. Gratis, multilingüe y de código abierto: una alternativa a Wappalyzer sin cuenta y sin rastreo.",
-			features: [
-				"Detección de CMS, framework y stack",
-				"Huella de analítica, CDN y fuentes",
-				"Gratis, multilingüe, sin cuenta",
-				"Manifest V3, código abierto",
-			],
-			status: "released",
-			repo: "https://github.com/Glyndor/specio",
-		},
-		viden: {
-			name: "viden",
-			tagline: "Encuentra y descarga el video de cualquier página.",
-			summary:
-				"viden es una extensión de Chrome que detecta y descarga el video que se reproduce en una página — incluyendo streams ocultos u ofuscados por MP4 progresivo, HLS o DASH. Gratis, sin límites, multilingüe, y nunca pide una cuenta.",
-			features: [
-				"Detecta streams de video ocultos u ofuscados",
-				"MP4 progresivo, HLS y DASH",
-				"Gratis y sin límites, sin cuenta",
-				"Manifest V3, multilingüe",
-			],
-			status: "inDevelopment",
-			repo: "https://github.com/Glyndor/viden",
 		},
 	},
 	helmlyAgent: {
@@ -239,12 +223,12 @@ export const es: Dictionary = {
 			"Tiempo para desarrollo, auditorías y publicaciones",
 			"Mantener cada proyecto libre y de código abierto",
 		],
-		patreon: {
-			label: "patreon",
-			description: "Apoyo mensual — niveles y beneficios.",
-			url: "https://patreon.com/Glyndor",
+		sponsors: {
+			label: "sponsors",
+			description: "Apoyo mensual o por una sola vez con GitHub Sponsors.",
+			url: "https://github.com/sponsors/Jaro-c",
 		},
-		cta: "Apóyanos en Patreon",
+		cta: "Patrocinar en GitHub",
 		thanks: "Cada aporte cuenta. Gracias.",
 	},
 	footer: {

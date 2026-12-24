@@ -1,0 +1,17 @@
+---
+import NotFound from "@/components/pages/not-found/index.astro";
+import Base from "@/layouts/base/index.astro";
+import { getDictionary } from "@/lib/i18n";
+
+const locale = "en" as const;
+const t = getDictionary(locale);
+---
+
+<Base
+	locale={locale}
+	title={`${t.notFound.title} — ${t.site.name}`}
+	description={t.notFound.message}
+	noindex
+>
+	<NotFound locale={locale} />
+</Base>

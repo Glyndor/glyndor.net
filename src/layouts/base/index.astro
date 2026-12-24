@@ -1,21 +1,28 @@
 ---
 import SiteFooter from "@/components/site-footer/index.astro";
+import SiteFooterNav from "@/components/site-footer-nav/index.astro";
 import SiteHeader from "@/components/site-header/index.astro";
 import type { Locale } from "@/lib/i18n";
 import { defaultLocale, getDictionary, locales, localizePath, stripLocale } from "@/lib/i18n";
+import { canonicalUrl } from "@/lib/url";
 import "@/styles/global.css";
 import { getImage } from "astro:assets";
-import { ClientRouter } from "astro:transitions";
 
 interface Props {
 	locale: Locale;
 	title: string;
 	description: string;
+	// Explicit og:image override (a blog post's own banner). Falls back to
+	// the product/org banner lookup below when omitted.
+	ogImage?: ImageMetadata;
+	// The error pages: kept out of search results, with no canonical URL or
+	// language alternates.
+	noindex?: boolean;
 }
 
-const { locale, title, description } = Astro.props;
+const { locale, title, description, ogImage: ogImageOverride, noindex = false } = Astro.props;
 const t = getDictionary(locale);
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
 
 // hreflang alternates for SEO: one per locale + x-default.
 const basePath = stripLocale(Astro.url.pathname);
@@ -33,6 +40,7 @@ const ogSources = import.meta.glob<{ default: ImageMetadata }>("/src/assets/og/*
 });
 const productSlug = basePath.startsWith("/projects/") ? basePath.split("/")[2] : null;
 const ogSource =
+	ogImageOverride ??
 	(productSlug && ogSources[`/src/assets/og/${productSlug}.png`]?.default) ??
 	ogSources["/src/assets/og/glyndor-net.png"].default;
 const og = await getImage({ src: ogSource, width: 1200, format: "webp" });
@@ -46,11 +54,11 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/png" href="/icon.png" />
 		<link rel="apple-touch-icon" href="/apple-icon.png" />
-		<link rel="canonical" href={canonical} />
-		{alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
-		<link rel="alternate" hreflang="x-default" href={defaultHref} />
+		{!noindex && <link rel="canonical" href={canonical} />}
+		{!noindex && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+		{!noindex && <link rel="alternate" hreflang="x-default" href={defaultHref} />}
 		<meta name="theme-color" content="#181a18" />
-		<meta name="robots" content="index, follow" />
+		<meta name="robots" content={noindex ? "noindex" : "index, follow"} />
 		<meta property="og:locale" content={locale} />
 		{
 			locales
@@ -63,7 +71,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:type" content="website" />
-		<meta property="og:url" content={canonical} />
+		{!noindex && <meta property="og:url" content={canonical} />}
 		<meta property="og:site_name" content={t.site.name} />
 		<meta property="og:image" content={ogImage} />
 		<meta property="og:image:width" content={String(og.attributes.width)} />
@@ -88,16 +96,15 @@ const ogImage = new URL(og.src, Astro.site).href;
 			name: t.site.name,
 			url: "https://glyndor.net",
 		})}
-		/>
-		<ClientRouter />
-	</head>
-	<body class="crt grain relative flex min-h-dvh flex-col overflow-x-hidden">
+		/>	</head>
+	<body class="crt grain relative flex h-dvh flex-col overflow-hidden">
 		<!-- Atmosphere: CRT glass, no boxes -->
 		<div aria-hidden="true" class="vignette pointer-events-none fixed inset-0 -z-10"></div>
 
 		<SiteHeader locale={locale} />
-		<main class="flex-1">
+		<main class="flex-1 overflow-x-hidden overflow-y-auto">
 			<slot />
+			<SiteFooterNav locale={locale} />
 		</main>
 		<SiteFooter locale={locale} />
 	</body>
