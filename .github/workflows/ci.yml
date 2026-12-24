@@ -57,5 +57,7 @@ jobs:
           bash ./tests/ci/check-action-pins.test.sh
           bash ./tests/ci/check-container-images.test.sh
           bash ./tests/ci/check-pins-robustness.test.sh
+      - name: The version sync does what it says
+        run: bash ./tests/ci/version-bump.test.sh
       - name: Every remote action is pinned by a commit
         run: python3 -I ./scripts/ci/check-action-pins.py .
