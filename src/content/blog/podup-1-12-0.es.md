@@ -18,4 +18,4 @@ Salió podup 1.12.0. Algunas cosas para destacar:
 
 Changelog completo: [v1.11.1...v1.12.0](https://github.com/Glyndor/podup/compare/v1.11.1...v1.12.0).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

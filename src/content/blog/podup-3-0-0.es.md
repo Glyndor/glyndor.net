@@ -16,4 +16,4 @@ Salió podup 3.0.0. Es un bump de versión mayor con un cambio incompatible:
 
 Changelog completo: [v2.1.0...v3.0.0](https://github.com/Glyndor/podup/compare/v2.1.0...v3.0.0).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

@@ -18,4 +18,4 @@ El README también se rediseñó como una landing page corta y visual. El resto 
 
 Changelog completo: [v1.5.1...v1.5.2](https://github.com/Glyndor/podup/compare/v1.5.1...v1.5.2).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

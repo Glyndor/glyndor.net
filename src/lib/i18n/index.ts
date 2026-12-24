@@ -1,3 +1,4 @@
+import { normalizePath } from "../url";
 import { en } from "./en";
 import { es } from "./es";
 
@@ -53,12 +54,13 @@ function canonicalSegment(segment: string, locale: Locale): string {
 // Strip the locale prefix from a pathname, returning the canonical
 // (English-slugged) path regardless of which locale's slugs it used.
 export function stripLocale(pathname: string): string {
-	const [, first, second, ...rest] = pathname.split("/");
+	const clean = normalizePath(pathname);
+	const [, first, second, ...rest] = clean.split("/");
 	if (first && isLocale(first)) {
 		const segments = second ? [canonicalSegment(second, first), ...rest] : [];
-		return `/${segments.join("/")}`.replace(/\/$/, "") || "/";
+		return `/${segments.join("/")}`;
 	}
-	return pathname.replace(/\/$/, "") || "/";
+	return clean;
 }
 
 // Build the URL for a canonical (English-slugged) path under a target locale.

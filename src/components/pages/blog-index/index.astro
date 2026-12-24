@@ -35,6 +35,7 @@ const filterHref = (project: string | null) =>
 
 <section class="w-full px-4 py-16 sm:px-8 lg:px-16 xl:px-24">
 	<div class="w-full">
+		<h1 class="sr-only">{t.blog.title}{activeProject ? ` — ${activeProject}` : ""}</h1>
 		<p class="rise text-sm">
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls -l ~/blog</span>
@@ -129,29 +130,23 @@ const filterHref = (project: string | null) =>
 		{
 			page.lastPage > 1 && (
 				<div class="rise mt-4 flex items-center justify-between text-xs text-muted-foreground">
-					<a
-						href={page.url.prev}
-						class={
-							page.url.prev
-								? "text-accent transition-colors hover:underline"
-								: "pointer-events-none text-muted-foreground/40"
-						}
-					>
-						{page.url.prev && `← ${t.blog.prevPage}`}
-					</a>
+					{page.url.prev ? (
+						<a href={page.url.prev} class="text-accent transition-colors hover:underline">
+							← {t.blog.prevPage}
+						</a>
+					) : (
+						<span aria-disabled="true" class="pointer-events-none text-muted-foreground/40" />
+					)}
 					<span>
 						{t.blog.page} {page.currentPage} {t.blog.pageOfSeparator} {page.lastPage}
 					</span>
-					<a
-						href={page.url.next}
-						class={
-							page.url.next
-								? "text-accent transition-colors hover:underline"
-								: "pointer-events-none text-muted-foreground/40"
-						}
-					>
-						{page.url.next && `${t.blog.nextPage} →`}
-					</a>
+					{page.url.next ? (
+						<a href={page.url.next} class="text-accent transition-colors hover:underline">
+							{t.blog.nextPage} →
+						</a>
+					) : (
+						<span aria-disabled="true" class="pointer-events-none text-muted-foreground/40" />
+					)}
 				</div>
 			)
 		}

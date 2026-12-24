@@ -43,4 +43,4 @@ Esto es un MINOR y no un MAJOR porque la API de la librería no cambió. La mism
 
 Changelog completo: [v3.4.1...v3.5.0](https://github.com/Glyndor/podup/compare/v3.4.1...v3.5.0).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

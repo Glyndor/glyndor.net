@@ -4,6 +4,7 @@ import SiteFooterNav from "@/components/site-footer-nav/index.astro";
 import SiteHeader from "@/components/site-header/index.astro";
 import type { Locale } from "@/lib/i18n";
 import { defaultLocale, getDictionary, locales, localizePath, stripLocale } from "@/lib/i18n";
+import { canonicalUrl } from "@/lib/url";
 import "@/styles/global.css";
 import { getImage } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
@@ -19,7 +20,7 @@ interface Props {
 
 const { locale, title, description, ogImage: ogImageOverride } = Astro.props;
 const t = getDictionary(locale);
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
 
 // hreflang alternates for SEO: one per locale + x-default.
 const basePath = stripLocale(Astro.url.pathname);

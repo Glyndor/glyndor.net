@@ -17,4 +17,4 @@ Salió podup 3.3.0. Estas son las correcciones que vale la pena destacar:
 
 Changelog completo: [v3.2.1...v3.3.0](https://github.com/Glyndor/podup/compare/v3.2.1...v3.3.0).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

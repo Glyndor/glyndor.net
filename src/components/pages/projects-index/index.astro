@@ -38,6 +38,7 @@ const prompt = "guest@glyndor:~$";
 
 <section class="w-full px-4 py-16 sm:px-8 lg:px-16 xl:px-24">
 	<div class="w-full">
+		<h1 class="sr-only">{t.projectsIndex.title}</h1>
 		<!-- command -->
 		<p class="rise text-sm">
 			<span class="text-accent">{prompt}</span>
@@ -126,10 +127,10 @@ const prompt = "guest@glyndor:~$";
 		</div>
 
 		<!-- showcase -->
-		<p class="rise mt-12 text-sm" style="animation-delay:220ms">
+		<h2 class="rise mt-12 text-sm" style="animation-delay:220ms">
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls -l ~/showcase</span>
-		</p>
+		</h2>
 		<p class="rise mt-2 pl-4 text-xs text-muted-foreground/80" style="animation-delay:260ms">
 			# {t.home.showcase.heading.toLowerCase()}
 		</p>

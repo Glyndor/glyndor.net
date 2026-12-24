@@ -17,4 +17,4 @@ El resto de este release es mantenimiento de CI y de lock-files.
 
 Changelog completo: [v3.1.0...v3.2.0](https://github.com/Glyndor/podup/compare/v3.1.0...v3.2.0).
 
-Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/proyectos/podup).
+Para instalar o actualizar: ver los métodos de instalación en la [página de podup](/es/proyectos/podup).

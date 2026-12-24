@@ -1,13 +1,16 @@
 ---
-import BenchmarkChart from "@/components/benchmark-chart/index.astro";
-import InstallMethods from "@/components/install-methods/index.astro";
 import { benchmarks as benchmarkCharts } from "@/data/benchmarks";
+import ComponentsSection from "./components-section.astro";
+import DocsSection from "./docs-section.astro";
+import InstallSection from "./install-section.astro";
 import { installMethods } from "@/data/install";
 import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
 import type { StatusKey } from "@/lib/i18n/en";
+import { canonicalUrl } from "@/lib/url";
 import { getVersion } from "@/lib/versions";
 import { cn } from "@/lib/utils";
+import { dotClass } from "./status-dot";
 
 interface ProjectData {
 	name: string;
@@ -50,12 +53,6 @@ const version = getVersion(repoPath) ?? data.version ?? null;
 const platformHost = url ? url.replace("https://", "") : null;
 const slug = repoPath.split("/").pop();
 const prompt = "guest@glyndor:~$";
-const dotClass = (status: StatusKey) =>
-	status === "released"
-		? "text-signal-green dot-pulse"
-		: status === "comingSoon"
-			? "text-accent"
-			: "text-signal-amber";
 
 const install = slug ? (installMethods[slug] ?? []) : [];
 const charts = slug ? benchmarkCharts[slug] : undefined;
@@ -72,7 +69,7 @@ const softwareApplicationLd = {
 	description: data.summary,
 	applicationCategory: "DeveloperApplication",
 	operatingSystem: "Linux",
-	url: new URL(Astro.url.pathname, Astro.site).href,
+	url: canonicalUrl(Astro.url.pathname, Astro.site),
 	...(version ? { softwareVersion: version } : {}),
 	offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 };
@@ -133,207 +130,13 @@ const softwareApplicationLd = {
 	</p>
 
 	<!-- install -->
-	{
-		install.length > 0 && (
-			<div class="rise mt-10" style="animation-delay:200ms">
-				<p>
-					<span class="text-accent">{prompt}</span>
-					<span class="ml-2 text-foreground">cat ./install</span>
-				</p>
-				<InstallMethods methods={install} />
-			</div>
-		)
-	}
+	{install.length > 0 && <InstallSection install={install} prompt={prompt} />}
 
 	<!-- features / benchmarks -->
-	<div class="rise mt-10" style="animation-delay:220ms">
-		<p>
-			<span class="text-accent">{prompt}</span>
-			<span class="ml-2 text-foreground">cat ./{data.benchmarks ? "docs" : "features"}</span>
-		</p>
-		{data.benchmarks ? (
-			<>
-				<div role="tablist" aria-label={t.common.docSection} class="mt-2 flex flex-wrap gap-1">
-					<button
-						type="button"
-						role="tab"
-						id="section-tab-0"
-						aria-selected="true"
-						aria-controls="section-panel-0"
-						tabindex={0}
-						data-section-tab="0"
-						class="section-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
-					>
-						./features
-					</button>
-					<button
-						type="button"
-						role="tab"
-						id="section-tab-1"
-						aria-selected="false"
-						aria-controls="section-panel-1"
-						tabindex={-1}
-						data-section-tab="1"
-						class="section-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
-					>
-						./benchmarks
-					</button>
-				</div>
-				<div class="border border-border-strong px-3 py-3">
-					<div id="section-panel-0" role="tabpanel" aria-labelledby="section-tab-0">
-						<ul class="grid gap-1 sm:grid-cols-2">
-							{data.features.map((feature, i) => (
-								<li
-									class="stream group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground"
-									style={`animation-delay:${280 + i * 70}ms`}
-								>
-									<span class="text-accent transition-transform group-hover:translate-x-0.5">›</span>
-									{feature}
-								</li>
-							))}
-						</ul>
-					</div>
-					<div id="section-panel-1" role="tabpanel" aria-labelledby="section-tab-1" hidden>
-						<p class="max-w-3xl text-muted-foreground">{data.benchmarks.highlight}</p>
-						<a
-							href={data.benchmarks.url}
-							target="_blank" rel="noopener"
-							class="group mt-2 inline-block text-accent transition-colors hover:underline"
-						>
-							{t.common.fullBenchmarks}
-							<span class="text-muted-foreground/50 transition-colors group-hover:text-accent">
-								{" "}
-								↗
-							</span>
-						</a>
-						{charts && (
-							<div class="mt-6">
-								<div
-									role="tablist"
-									aria-label={t.common.benchmarkMetric}
-									class="flex flex-wrap gap-1"
-								>
-									<button
-										type="button"
-										role="tab"
-										id="chart-tab-0"
-										aria-selected="true"
-										aria-controls="chart-panel-0"
-										tabindex={0}
-										data-chart-tab="0"
-										class="chart-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
-									>
-										{t.common.memoryUsage}
-									</button>
-									<button
-										type="button"
-										role="tab"
-										id="chart-tab-1"
-										aria-selected="false"
-										aria-controls="chart-panel-1"
-										tabindex={-1}
-										data-chart-tab="1"
-										class="chart-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
-									>
-										{t.common.wallClockTime}
-									</button>
-								</div>
-								<div class="border border-border-strong px-3 py-3">
-									<div id="chart-panel-0" role="tabpanel" aria-labelledby="chart-tab-0">
-										<BenchmarkChart
-											compact
-											title={t.common.memoryUsage}
-											tableLabel={t.common.viewAsTable}
-											scenarioLabel={t.common.scenario}
-											baseDelay={280}
-											{...charts.memory}
-										/>
-									</div>
-									<div id="chart-panel-1" role="tabpanel" aria-labelledby="chart-tab-1" hidden>
-										<BenchmarkChart
-											compact
-											title={t.common.wallClockTime}
-											caption={t.common.logScaleCaption}
-											tableLabel={t.common.viewAsTable}
-											scenarioLabel={t.common.scenario}
-											baseDelay={280}
-											{...charts.time}
-										/>
-									</div>
-								</div>
-							</div>
-						)}
-					</div>
-				</div>
-			</>
-		) : (
-			<ul class="mt-2 grid gap-1 sm:grid-cols-2">
-				{data.features.map((feature, i) => (
-					<li
-						class="stream group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground"
-						style={`animation-delay:${280 + i * 70}ms`}
-					>
-						<span class="text-accent transition-transform group-hover:translate-x-0.5">›</span>
-						{feature}
-					</li>
-				))}
-			</ul>
-		)}
-	</div>
+	<DocsSection data={data} prompt={prompt} t={t} charts={charts} />
 
 	<!-- components -->
-	{
-		componentRows.length > 0 && (
-			<div class="rise mt-10" style="animation-delay:260ms">
-				<p>
-					<span class="text-accent">{prompt}</span>
-					<span class="ml-2 text-foreground">ls ./components</span>
-				</p>
-				<div class="mt-2 space-y-1">
-					{componentRows.map((component, i) => (
-						<a
-							href={localizePath(`/projects/${component.name}`, locale)}
-							class="group grid grid-cols-[auto_1fr] items-center gap-x-2 hover:bg-accent-soft sm:grid-cols-[auto_9rem_1fr_auto]"
-						>
-							<span class="whitespace-pre text-muted-foreground/50">
-								{i === componentRows.length - 1 ? "└──" : "├──"}{" "}
-							</span>
-							<span class="flex items-center font-semibold text-foreground group-hover:text-accent">
-								{component.status && (
-									<span
-										class={cn(
-											"mr-1.5 inline-block size-2 rounded-full bg-current shadow-[0_0_8px_currentColor]",
-											dotClass(component.status),
-										)}
-									/>
-								)}
-								{component.name}
-							</span>
-							<span class="col-span-2 text-muted-foreground/80 sm:col-span-1">
-								{component.description}
-							</span>
-							<span class="hidden whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground sm:inline">
-								{component.status ? (
-									<>
-										[{t.statuses[component.status]}
-										{component.version && (
-											<>
-												{" · "}
-												<span class="font-semibold text-accent">{component.version}</span>
-											</>
-										)}
-										]
-									</>
-								) : (
-									`[${t.common.viewProject}]`
-								)}
-							</span>
-						</a>
-					))}
-				</div>
-			</div>
-		)
-	}
+	{componentRows.length > 0 && <ComponentsSection componentRows={componentRows} locale={locale} prompt={prompt} t={t} />}
 
 	<!-- meta -->
 	<div class="rise mt-10" style="animation-delay:300ms">
