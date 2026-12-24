@@ -1,8 +1,8 @@
 {
-	"Glyndor/podup": "v3.4.1",
+	"Glyndor/podup": "v7.1.1",
 	"Glyndor/helmly": "dashboard@1.5.0",
-	"Glyndor/helmly-agent": "v1.4.1",
-	"Glyndor/epistle": "v0.3.4",
+	"Glyndor/helmly-agent": "v2.0.2",
+	"Glyndor/epistle": "v0.18.1",
 	"Glyndor/epistle-panel": "",
-	"Glyndor/authcore": "v1.11.7"
+	"Glyndor/authcore": "v1.22.14"
 }
