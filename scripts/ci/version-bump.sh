@@ -45,7 +45,9 @@
 #
 # A run ends green only when it proposed or updated the version file, when there was nothing
 # to do, or when the open proposal qualifies (watch). A proposal that does not qualify ends in
-# one error line that names the reason and what a person does.
+# one error line that names the reason and what a person does. A compare that cannot be read
+# counts as a proposal that does not qualify: its auto-merge is withdrawn after the fresh read,
+# the other proposals are still judged, and the run fails.
 #
 # Time budget: every call is capped at API_TIMEOUT seconds, and timeout sends KILL 5 s
 # after TERM, so one call takes at most API_TIMEOUT + 5 seconds (15 with the workflow's
@@ -89,6 +91,7 @@ BOT_ID=""
 COMMIT_OID=""
 CMP_COUNT=0
 CMP_OWN=0
+CMP_READ=0
 CMP_FILES=""
 JUDGE=""
 MINE=()
@@ -235,11 +238,15 @@ list_mine() {
 # CMP_OWN (1 when every commit is the job's own) and CMP_FILES (one file per line)
 compare_branch() {
 	local out="" kind="" a="" b="" c="" d="" re='^[0-9]+$'
+	CMP_READ=0
 	CMP_COUNT=0
-	CMP_OWN=1
+	CMP_OWN=0
 	CMP_FILES=""
-	out="$(api "repos/$REPO/compare/$BASE...$1" --jq '(["T", (.total_commits | tostring)] | @tsv), (.commits[] | ["C", (.author.id // "-" | tostring), (.committer.id // "-" | tostring), (.commit.verification.verified | tostring), (.commit.verification.reason // "-")] | @tsv), (.files[] | ["F", .filename] | @tsv)')" ||
-		fail "reading the commits of $1 failed"
+	if ! out="$(api "repos/$REPO/compare/$BASE...$1" --jq '(["T", (.total_commits | tostring)] | @tsv), (.commits[] | ["C", (.author.id // "-" | tostring), (.committer.id // "-" | tostring), (.commit.verification.verified | tostring), (.commit.verification.reason // "-")] | @tsv), (.files[] | ["F", .filename] | @tsv)')"; then
+		printf '::error::reading the commits of %s failed\n' "$1"
+		return 1
+	fi
+	CMP_OWN=1
 	while IFS=$'\t' read -r kind a b c d; do
 		case "$kind" in
 		T) CMP_COUNT="$a" ;;
@@ -257,14 +264,23 @@ compare_branch() {
 			;;
 		esac
 	done <<<"$out"
-	[[ "$CMP_COUNT" =~ $re ]] || fail "reading the commits of $1 failed"
+	if ! [[ "$CMP_COUNT" =~ $re ]]; then
+		CMP_COUNT=0
+		CMP_OWN=0
+		CMP_FILES=""
+		printf '::error::reading the commits of %s failed\n' "$1"
+		return 1
+	fi
 	[ "$CMP_COUNT" -ge 1 ] || CMP_OWN=0
+	CMP_READ=1
 }
 
 # judge: JUDGE is the reason the compared proposal does not qualify, empty when it does
 judge() {
 	JUDGE=""
-	if [ "$CMP_COUNT" -gt "$MAX_COMPARE" ]; then
+	if [ "$CMP_READ" != 1 ]; then
+		JUDGE="holds commits that could not be read; close the proposal (the next run opens a fresh one)"
+	elif [ "$CMP_COUNT" -gt "$MAX_COMPARE" ]; then
 		JUDGE="holds more than $MAX_COMPARE commits; close the proposal (the next run opens a fresh one)"
 	elif [ "$CMP_OWN" != 1 ]; then
 		JUDGE="holds a commit this job did not make; remove that commit or close the proposal (the next run opens a fresh one)"
@@ -355,7 +371,7 @@ leave_fresh() {
 # run, so a head already enabled is left alone
 auto_merge() {
 	local n="$1" nid="$2" branch="$3" head="$4" listed="$5" was_on="$6"
-	compare_branch "$branch"
+	compare_branch "$branch" || true
 	judge
 	if [ -n "$JUDGE" ]; then
 		leave_fresh "$n" "$nid" "$was_on" "$JUDGE"
@@ -394,7 +410,7 @@ auto_merge() {
 # and names them all. Past MAX_OPEN the others are named as not judged, which keeps the calls
 # inside the time budget.
 refuse_many() {
-	local rec num ref hsha nid auto names="" skipped="" problems="" i=0 now=""
+	local rec num ref hsha nid auto names="" skipped="" problems="" unread="" i=0 now=""
 	for rec in "${MINE[@]}"; do
 		IFS='|' read -r num _ <<<"$rec"
 		names+="${names:+, }#$num"
@@ -407,8 +423,11 @@ refuse_many() {
 			continue
 		fi
 		i=$((i + 1))
-		compare_branch "$ref"
+		compare_branch "$ref" || true
 		judge
+		if [ "$CMP_READ" != 1 ]; then
+			unread+="${unread:+, }#$num"
+		fi
 		if [ -z "$JUDGE" ]; then
 			continue
 		fi
@@ -418,7 +437,7 @@ refuse_many() {
 			disable_auto "$num" "$nid" || problems+="${problems:+, }#$num"
 		fi
 	done
-	fail "more than one proposal is open ($names); close all but one, or all: the next run opens a fresh one${skipped:+; not judged: $skipped}${problems:+; the auto-merge of $problems could not be turned off}"
+	fail "more than one proposal is open ($names); close all but one, or all: the next run opens a fresh one${skipped:+; not judged: $skipped}${unread:+; its commits could not be read: $unread}${problems:+; the auto-merge of $problems could not be turned off}"
 }
 
 # review_open: the job's open proposal, judged. With none, nothing. With one, the proposal is
@@ -431,7 +450,7 @@ review_open() {
 	if [ "${#MINE[@]}" -eq 1 ]; then
 		local num="" ref="" hsha="" nid="" auto=""
 		IFS='|' read -r num ref hsha nid auto <<<"${MINE[0]}"
-		compare_branch "$ref"
+		compare_branch "$ref" || true
 		judge
 		if [ -n "$JUDGE" ]; then
 			leave_fresh "$num" "$nid" "$auto" "$JUDGE"
@@ -466,7 +485,7 @@ update_proposal() {
 		printf 'already proposed in #%s\n' "$n"
 		exit 0
 	fi
-	compare_branch "$ref"
+	compare_branch "$ref" || true
 	judge
 	if [ -n "$JUDGE" ]; then
 		leave_fresh "$n" "$nid" "$auto" "$JUDGE"
