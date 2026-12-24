@@ -4,6 +4,7 @@ name: version-bump
 # a PR when a tag changes. Builds stay reproducible (no network at build time);
 # the displayed version updates only through a reviewed PR.
 # The proposal is made by the site's app: the workflow token may not open pull requests.
+# The proposal is checked on every run, also when there is nothing new to propose.
 on:
   schedule:
     - cron: "0 6 * * *"
@@ -43,10 +44,9 @@ jobs:
 
       - name: Mint a token for the site's app
         id: app
-        if: steps.sync.outputs.changed == '1'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ vars.GLYNDOR_NET_BOT_APP_ID }}
+          client-id: ${{ vars.GLYNDOR_NET_BOT_CLIENT_ID }}
           private-key: ${{ secrets.GLYNDOR_NET_BOT_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
@@ -57,3 +57,10 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPO: ${{ github.repository }}
         run: bash ./scripts/ci/version-bump.sh propose
+
+      - name: Watch the open proposal
+        if: steps.sync.outputs.changed != '1'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: bash ./scripts/ci/version-bump.sh watch

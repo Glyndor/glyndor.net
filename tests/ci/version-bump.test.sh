@@ -279,7 +279,7 @@ check u21-no-write no_writes
 new_case u22-usage
 seed "$V_OLD"
 run_script sync-and-propose
-expect u22-usage 1 "::error::usage: version-bump.sh sync|propose"
+expect u22-usage 1 "::error::usage: version-bump.sh sync|propose|watch"
 check u22-no-call no_log
 
 # U23: the version file is absent from the tree: the absence is what refuses (the allow-list passes)
@@ -335,9 +335,81 @@ check d4-disabled-once seq_is disable
 update_case d5-disable-fails "$V_OLD" true
 compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
 answer POST graphql-disable '{"errors":[{"message":"not allowed"}]}'
+marker GET "$RP/pulls/7" fail
 run_script propose
 expect d5-disable-fails 1 "::error::#7 does not qualify and turning its auto-merge off failed: auto-merge may still be on"
 check d5-one-attempt seq_is disable
+check d5-state-read-once log_has "$RP/pulls/7"
+
+# D6: the withdrawal is refused because the auto-merge was already turned off: the reread says
+# so, one plain line, and the run still fails with the reason
+update_case d6-already-off "$V_OLD" true
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+answer POST graphql-disable '{"errors":[{"message":"Auto merge is not enabled on this pull request"}]}'
+answer GET "$RP/pulls/7" '{"auto_merge":null}'
+run_script propose
+expect d6-already-off 1 "::error::#7 holds a commit this job did not make"
+check d6-plain-line out_has "#7: its auto-merge is already off"
+check d6-one-withdrawal seq_is disable
+
+# D7: the withdrawal fails and the reread says the auto-merge is still on: the error says so
+update_case d7-still-on "$V_OLD" true
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+answer POST graphql-disable '{"errors":[{"message":"boom"}]}'
+answer GET "$RP/pulls/7" '{"auto_merge":{"enabled_by":{"id":1}}}'
+run_script propose
+expect d7-still-on 1 "::error::#7 does not qualify and turning its auto-merge off failed: auto-merge may still be on"
+check d7-one-withdrawal seq_is disable
+
+# U25: nothing to propose, but the open proposal holds a commit the job did not make: refused,
+# and its auto-merge is turned off first
+propose_case u25-nothing-propose-foreign "$V_NEW" "$V_NEW"
+open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" true)"
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u25-nothing-propose-foreign 1 "::error::#7 holds a commit this job did not make"
+check u25-disabled-once seq_is disable
+
+# U26: nothing to propose and the open proposal qualifies: nothing is written
+propose_case u26-nothing-propose-ok "$V_NEW" "$V_NEW"
+open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" true)"
+compare_answer "$BR" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect u26-nothing-propose-ok 0 "nothing to propose"
+check u26-no-write no_writes
+
+# U28 to U31: the update path with the auto-merge already on moves it to the new head; when the
+# enable is refused, the state is read again and the run says what is true
+update_case u28-update-autoon "$V_OLD" true
+run_script propose
+expect u28-update-autoon 0 "updated #7"
+check u28-commit-then-enable seq_is "$(lines graphql automerge)"
+
+update_case u29-enable-refused-still-on "$V_OLD" true
+answer POST graphql-automerge '{"errors":[{"message":"Auto merge is already enabled"}]}'
+answer GET "$RP/pulls/7" '{"auto_merge":{"enabled_by":{"id":1}}}'
+run_script propose
+expect u29-enable-refused-still-on 1 "::error::#7 is open, its auto-merge could not be moved to the new head, and the auto-merge that was on is still on"
+
+update_case u30-enable-refused-off "$V_OLD" true
+answer POST graphql-automerge '{"errors":[{"message":"nope"}]}'
+answer GET "$RP/pulls/7" '{"auto_merge":null}'
+run_script propose
+expect u30-enable-refused-off 1 "::error::#7 is open but auto-merge could not be enabled"
+
+update_case u31-enable-refused-unread "$V_OLD" true
+answer POST graphql-automerge '{"errors":[{"message":"nope"}]}'
+marker GET "$RP/pulls/7" fail
+run_script propose
+expect u31-enable-refused-unread 1 "::error::#7 is open, its auto-merge could not be moved to the new head, and its state could not be read: auto-merge may still be on"
+
+# P12: a new proposal whose compare refuses: the ref, the commit, the pull request and the label
+# are written first, then the run fails with the reason
+propose_case p12-new-refused "$V_OLD" "$V_NEW"
+compare_answer "$BR" 999 19864447 true '"valid"' 1 '["src/data/versions.json"]'
+run_script propose
+expect p12-new-refused 1 "::error::#7 holds a commit this job did not make"
+check p12-writes-before-the-refusal seq_is "$(lines "POST $RP/git/refs" graphql "POST $RP/pulls" "POST $RP/issues/7/labels")"
 
 # P24: the base is the job's own branch: any other is refused before any call
 refuse_case p24-base-main BASE=main
@@ -367,8 +439,9 @@ check u11-commit-then-refused seq_is "$(lines graphql automerge)"
 # U12: two open proposals of the job: refused, nothing written
 propose_case u12-two-open "$V_OLD" "$V_NEW"
 open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" false)" "$(pr_json 8 chore/version-bump-6-1 Glyndor/glyndor.net 373168152 "$BR_SHA" false)"
+compare_answer "chore/version-bump-6-1" 373168152 19864447 true '"valid"' 1 '["src/data/versions.json"]'
 run_script propose
-expect u12-two-open 1 "::error::more than one proposal is open (#7, #8); they are left alone"
+expect u12-two-open 1 "::error::more than one proposal is open (#7, #8); close all but one, or all: the next run opens a fresh one"
 check u12-no-write no_writes
 
 # U13 to U15: a pull request from a fork, by another user, or on another branch is not the job's: a new proposal
@@ -488,15 +561,24 @@ check w1-permissions-contents-read [ "$(top_block permissions)" = "  contents: r
 check w2-checkout-ref has "$(step '- uses: actions/checkout@')" 'ref: develop'
 check w2-checkout-no-credentials has "$(step '- uses: actions/checkout@')" 'persist-credentials: false'
 
-# W3: the app step and the proposal run only when the sync changed the file
-check w3-app-gated has "$(step '- name: Mint a token')" "if: steps.sync.outputs.changed == '1'"
+# W3: the app token is minted on every run; the proposal runs when the sync changed the file,
+# the watch of the open proposal otherwise: the two conditions are complementary
+check w3-app-not-gated lacks "$(step '- name: Mint a token')" 'if:'
 check w3-propose-gated has "$(step '- name: Propose the change')" "if: steps.sync.outputs.changed == '1'"
+check w3-watch-gated has "$(step '- name: Watch the open proposal')" "if: steps.sync.outputs.changed != '1'"
 
-# W4: the proposal runs as the app; the sync reads with the workflow token
+# W4: the proposal and the watch run as the app; the sync reads with the workflow token
 # shellcheck disable=SC2016 # the expressions are GitHub's, written literally
 check w4-propose-app-token has "$(step '- name: Propose the change')" 'GH_TOKEN: ${{ steps.app.outputs.token }}'
 # shellcheck disable=SC2016
+check w4-watch-app-token has "$(step '- name: Watch the open proposal')" 'GH_TOKEN: ${{ steps.app.outputs.token }}'
+# shellcheck disable=SC2016
 check w4-sync-workflow-token has "$(step '- name: Read the latest release')" 'GH_TOKEN: ${{ github.token }}'
+
+# W8: the app is identified by the client id from the variable; the numeric app id is not used
+# shellcheck disable=SC2016
+check w8-client-id-from-variable has "$(step '- name: Mint a token')" 'client-id: ${{ vars.GLYNDOR_NET_BOT_CLIENT_ID }}'
+check w8-no-app-id lacks "$(step '- name: Mint a token')" 'app-id'
 
 # W5: no run: line holds a GitHub expression
 check w5-no-expression-in-run no_expr_in_run

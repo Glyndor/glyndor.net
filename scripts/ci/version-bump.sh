@@ -9,39 +9,58 @@
 #                            develop so that it carries FILE as it is in the working tree,
 #                            as the site's app (GH_TOKEN). Each run works on its own branch,
 #                            chore/version-bump-<run id>-<attempt>; the job never deletes a
-#                            ref and never moves one that exists. The commits go through the API, so GitHub
-#                            signs them. When the pull request holds only the job's commits
-#                            and FILE, auto-merge is enabled for exactly the head checked.
+#                            ref and never moves one that exists. The commits go through the
+#                            API, so GitHub signs them. When the pull request holds only the
+#                            job's commits and FILE, auto-merge is enabled for exactly the
+#                            head checked.
+#   version-bump.sh watch    the run with nothing to propose: judges the job's open proposal
+#                            the same way and changes nothing that qualifies. It never
+#                            commits, opens or enables.
 #
 # The token (GH_TOKEN) is never printed: no command here traces or echoes it, and the
 # errors name the step that failed, never a response body.
 #
 # A commit is the job's own only when its four fields say so: the author is the app (the
-# bot's id), the committer is GitHub's web-flow account (WEB_FLOW_ID), GitHub verifies the
-# signature and the reason is "valid". A person who commits has themselves as author and
-# committer; a commit with a foreign author is not signed by GitHub.
+# bot's user id, read from users/<BOT>), the committer is GitHub's web-flow account
+# (WEB_FLOW_ID), GitHub verifies the signature and the reason is "valid". A person who
+# commits has themselves as author and committer; a commit with a foreign author is not
+# signed by GitHub.
 #
 # What the job guarantees: the auto-merge is enabled only for the head the job checked
-# (expectedHeadOid), and only when every commit on the branch is the job's own and the
-# files changed are exactly FILE. A later push by a person with write access is not
-# re-checked until the next run, which finds the proposal no longer qualifying: it turns
-# the auto-merge off and fails. Between two runs what stands is develop's ruleset (the
-# required checks, squash only, signed commits).
+# (expectedHeadOid), and only when every commit on the branch is the job's own and the files
+# changed are exactly FILE. Every run judges the job's open proposal (a run with a new
+# release proposes or updates it; a run without one watches it), so a later push by a person
+# with write access is caught by the next run: that run turns the auto-merge off and fails
+# with the reason. The merge can happen before that run if the required checks pass on the
+# pushed head; between two runs what stands is develop's ruleset (the required checks, squash
+# only, signed commits). Two open proposals of the job are both judged, the auto-merge is
+# turned off on each that does not qualify, and the run fails; a third one is refused without
+# judging, so the job's withdrawals are bounded.
 #
-# A run ends green only when it proposed or updated the version file, or found nothing to
-# do. A proposal that does not qualify ends in one error line that names the reason and
-# what a person does; the next run opens a fresh proposal once that one is closed.
+# The branch of a proposal keeps the commit of every run that found something to propose, and
+# it is never rebased, so the compare counts them all: a proposal that stays open for 21 such
+# runs is refused with the reason and the remedy; the next run opens a fresh proposal once
+# that one is closed.
+#
+# A run ends green only when it proposed or updated the version file, when there was nothing
+# to do, or when the open proposal qualifies (watch). A proposal that does not qualify ends in
+# one error line that names the reason and what a person does.
 #
 # Time budget: every call is capped at API_TIMEOUT seconds, and timeout sends KILL 5 s
 # after TERM, so one call takes at most API_TIMEOUT + 5 seconds (15 with the workflow's
 # API_TIMEOUT=10). The calls run one after the other. sync makes one per repository (N,
-# refused above MAX_REPOS). propose makes at most 10 calls: a new proposal makes 10 (the
-# base ref, the base copy, the bot id, the open-proposal list, the ref, the commit, the
-# pull request, the label, the compare and the auto-merge), an update makes 9, and a
-# refusal that turns the auto-merge off makes 7 to 9. The job has 10 minutes; 150 s of them
-# are kept for the checkout, the token and the two scripts, so the calls may take 450 s:
-# (N + 10) * 15 <= 450, that is N + 10 <= 30, so N <= MAX_REPOS = 20. The 6 repositories
-# today take 240 s.
+# refused above MAX_REPOS). propose makes at most 10 calls: a new proposal makes 10 (the base
+# ref, the base copy, the bot id, the open-proposal list, the ref, the commit, the pull
+# request, the label, the compare and the auto-merge); an update makes 9; a refusal that
+# withdraws the auto-merge makes 7 to 9; a run with nothing to propose makes 5 (the base ref,
+# the base copy, the bot id, the list and the compare), 7 when it withdraws; two open
+# proposals make at most 10 (4, two compares, two withdrawals). watch makes 2 with no open
+# proposal, 3 when the proposal qualifies, 5 when it withdraws, and at most 8 with two. A
+# withdrawal that fails costs one re-read more (the re-read of the auto-merge state), which
+# is inside the 10 of every path above; the 10 is the maximum over all paths. The job has 10
+# minutes; 150 s of them are kept for the checkout, the token and
+# the two scripts, so the calls may take 450 s: (N + 10) * 15 <= 450, that is N <= MAX_REPOS
+# = 20. The 6 repositories today take 240 s.
 set -euo pipefail
 
 # The job's constants: the workflow passes FILE, REPO and the run's numbers; the script
@@ -56,6 +75,7 @@ WEB_FLOW_ID=19864447
 JOB_BRANCH_RE='^chore/version-bump-[0-9]+-[0-9]+$'
 MAX_REPOS=20
 MAX_COMPARE=20
+MAX_OPEN=2
 
 FILE="${FILE:-src/data/versions.json}"
 TAG_RE='^[0-9A-Za-z][0-9A-Za-z.+_@-]{0,63}$'
@@ -69,6 +89,7 @@ CMP_COUNT=0
 CMP_OWN=0
 CMP_FILES=""
 JUDGE=""
+MINE=()
 
 cleanup() {
 	if [ -n "$tmp" ]; then
@@ -157,6 +178,20 @@ bot_id() {
 	[[ "$BOT_ID" =~ ^[0-9]+$ ]] || fail "reading the bot's identity failed"
 }
 
+# job_checks: the job's constants, as the workflow passes them, and the version file
+job_checks() {
+	REPO="${REPO:-}"
+	[ "$REPO" = "$JOB_REPO" ] || fail "REPO is not the repository this job serves"
+	[ "$FILE" = "$JOB_FILE" ] || fail "FILE is not the version file"
+	BOT="$JOB_BOT"
+	BASE="${BASE:-$JOB_BASE}"
+	[[ "$BASE" =~ $BASE_RE ]] || fail "BASE is not a branch this job may compare against"
+	case "$BASE" in
+	*..* | -*) fail "BASE is not a branch this job may compare against" ;;
+	esac
+	[ "$BASE" = "$JOB_BASE" ] || fail "BASE is not the branch this job proposes against"
+}
+
 # copy_of REF OUTFILE: the version file as it is at REF, read through the API
 copy_of() {
 	local b64=""
@@ -168,6 +203,23 @@ copy_of() {
 label() {
 	api -X POST "repos/$REPO/issues/$1/labels" -f 'labels[]=type:deps' >/dev/null ||
 		fail "#$1 is open but could not be labelled"
+}
+
+# list_mine: the open proposals of the job into MINE, as "number|branch|head|node id|auto"
+list_mine() {
+	local list="" num ref full uid hsha nid auto
+	MINE=()
+	bot_id
+	list="$(api "repos/$REPO/pulls?state=open&base=$BASE&per_page=100" --jq '.[] | [.number, .head.ref, (.head.repo.full_name // "-"), (.user.id // "-"), (.head.sha // "-"), (.node_id // "-"), (.auto_merge != null | tostring)] | @tsv')" ||
+		fail "reading the open proposals failed"
+	while IFS=$'\t' read -r num ref full uid hsha nid auto; do
+		[ -n "$num" ] || continue
+		[[ "$num" =~ ^[0-9]+$ ]] || fail "reading the open proposals failed"
+		if [ "$full" = "$REPO" ] && [[ "$ref" =~ $JOB_BRANCH_RE ]] && [ "$uid" = "$BOT_ID" ]; then
+			[[ "$hsha" =~ $SHA_RE ]] || fail "reading the open proposals failed"
+			MINE+=("$num|$ref|$hsha|$nid|$auto")
+		fi
+	done <<<"$list"
 }
 
 # compare_branch BRANCH: the commits and files between BASE and BRANCH, in CMP_COUNT,
@@ -237,16 +289,31 @@ commit() {
 	COMMIT_OID="$oid"
 }
 
-# disable_auto NUMBER NODE_ID: turns the auto-merge off for the pull request
+# auto_state NUMBER: "true" when the pull request has auto-merge on, "false" when it has not,
+# "?" when it cannot be read
+auto_state() {
+	api "repos/$REPO/pulls/$1" --jq '.auto_merge != null | tostring' 2>/dev/null || printf '?'
+}
+
+# disable_auto NUMBER NODE_ID: turns the auto-merge off. When the call does not succeed, the
+# auto-merge is read once more and the run decides from that state: off is not an error,
+# on or unreadable is.
 disable_auto() {
-	local payload="" resp=""
+	local payload="" resp="" now=""
 	payload="$(jq -n --arg id "$2" '{
 		query: "mutation($input: DisablePullRequestAutoMergeInput!) { disablePullRequestAutoMerge(input: $input) { pullRequest { id } } }",
 		variables: { input: { pullRequestId: $id } }
 	}')"
 	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || resp=""
-	jq -e '.data.disablePullRequestAutoMerge.pullRequest.id // empty' <<<"$resp" >/dev/null 2>&1 ||
-		fail "#$1 does not qualify and turning its auto-merge off failed: auto-merge may still be on; turn it off by hand"
+	if jq -e '.data.disablePullRequestAutoMerge.pullRequest.id // empty' <<<"$resp" >/dev/null 2>&1; then
+		return 0
+	fi
+	now="$(auto_state "$1")"
+	if [ "$now" = false ]; then
+		printf '#%s: its auto-merge is already off\n' "$1"
+		return 0
+	fi
+	fail "#$1 does not qualify and turning its auto-merge off failed: auto-merge may still be on; turn it off by hand"
 }
 
 # leave NUMBER NODE_ID WAS_ON MESSAGE: the proposal does not qualify. Its auto-merge is turned
@@ -271,7 +338,7 @@ auto_merge() {
 	if [ "$was_on" = true ] && [ "$head" = "$listed" ]; then
 		return 0
 	fi
-	local payload="" resp=""
+	local payload="" resp="" now=""
 	payload="$(jq -n --arg id "$nid" --arg head "$head" \
 		--arg headline "chore: bump project versions (#$n)" \
 		--arg body "Signed-off-by: $BOT <$BOT_ID+$BOT@users.noreply.github.com>" \
@@ -283,8 +350,59 @@ auto_merge() {
 			} }
 		}')"
 	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || resp=""
-	jq -e '.data.enablePullRequestAutoMerge.pullRequest.id // empty' <<<"$resp" >/dev/null 2>&1 ||
-		fail "#$n is open but auto-merge could not be enabled"
+	if jq -e '.data.enablePullRequestAutoMerge.pullRequest.id // empty' <<<"$resp" >/dev/null 2>&1; then
+		return 0
+	fi
+	if [ "$was_on" = true ]; then
+		now="$(auto_state "$n")"
+		case "$now" in
+		true) fail "#$n is open, its auto-merge could not be moved to the new head, and the auto-merge that was on is still on" ;;
+		false) fail "#$n is open but auto-merge could not be enabled" ;;
+		*) fail "#$n is open, its auto-merge could not be moved to the new head, and its state could not be read: auto-merge may still be on" ;;
+		esac
+	fi
+	fail "#$n is open but auto-merge could not be enabled"
+}
+
+# refuse_many: more than one proposal of the job is open. Each of the first MAX_OPEN is judged;
+# each that does not qualify has its auto-merge turned off when it is on. Then the run fails
+# and names them all. More than MAX_OPEN is refused without judging, which keeps the calls
+# inside the time budget.
+refuse_many() {
+	local rec num ref hsha nid auto names=""
+	for rec in "${MINE[@]}"; do
+		IFS='|' read -r num _ <<<"$rec"
+		names+="${names:+, }#$num"
+	done
+	if [ "${#MINE[@]}" -le "$MAX_OPEN" ]; then
+		for rec in "${MINE[@]}"; do
+			IFS='|' read -r num ref hsha nid auto <<<"$rec"
+			compare_branch "$ref"
+			judge
+			if [ -n "$JUDGE" ] && [ "$auto" = true ]; then
+				disable_auto "$num" "$nid"
+			fi
+		done
+	fi
+	fail "more than one proposal is open ($names); close all but one, or all: the next run opens a fresh one"
+}
+
+# review_open: the job's open proposal, judged. With none, nothing. With one, the proposal is
+# judged on a fresh compare: it is withdrawn and refused when it does not qualify. More than
+# one is refused by refuse_many.
+review_open() {
+	if [ "${#MINE[@]}" -gt 1 ]; then
+		refuse_many
+	fi
+	if [ "${#MINE[@]}" -eq 1 ]; then
+		local num="" ref="" hsha="" nid="" auto=""
+		IFS='|' read -r num ref hsha nid auto <<<"${MINE[0]}"
+		compare_branch "$ref"
+		judge
+		if [ -n "$JUDGE" ]; then
+			leave "$num" "$nid" "$auto" "$JUDGE"
+		fi
+	fi
 }
 
 # new_proposal BASE_SHA: the branch of this run at the base, the commit, the pull request
@@ -325,16 +443,7 @@ update_proposal() {
 }
 
 propose() {
-	REPO="${REPO:-}"
-	[ "$REPO" = "$JOB_REPO" ] || fail "REPO is not the repository this job serves"
-	[ "$FILE" = "$JOB_FILE" ] || fail "FILE is not the version file"
-	BOT="$JOB_BOT"
-	BASE="${BASE:-$JOB_BASE}"
-	[[ "$BASE" =~ $BASE_RE ]] || fail "BASE is not a branch this job may compare against"
-	case "$BASE" in
-	*..* | -*) fail "BASE is not a branch this job may compare against" ;;
-	esac
-	[ "$BASE" = "$JOB_BASE" ] || fail "BASE is not the branch this job proposes against"
+	job_checks
 	local run_id="${GITHUB_RUN_ID:-}" attempt="${GITHUB_RUN_ATTEMPT:-}"
 	[[ "$run_id" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]] ||
 		fail "GITHUB_RUN_ID and GITHUB_RUN_ATTEMPT must be the run's numbers"
@@ -343,45 +452,44 @@ propose() {
 	[ -f "$FILE" ] || fail "$FILE is absent"
 
 	work="$(mktemp -d)"
-	local base_sha="" list="" num="" ref="" full="" uid="" hsha="" nid="" auto="" rec="" names=""
-	local -a mine=()
+	local base_sha=""
 	base_sha="$(api "repos/$REPO/git/ref/heads/$BASE" --jq .object.sha)" || fail "reading $BASE failed"
 	[[ "$base_sha" =~ $SHA_RE ]] || fail "reading $BASE failed"
 	copy_of "$base_sha" "$work/base"
+	list_mine
 	if cmp -s -- "$work/base" "$FILE"; then
+		review_open
 		printf 'nothing to propose\n'
 		exit 0
 	fi
-
-	bot_id
-	list="$(api "repos/$REPO/pulls?state=open&base=$BASE&per_page=100" --jq '.[] | [.number, .head.ref, (.head.repo.full_name // "-"), (.user.id // "-"), (.head.sha // "-"), (.node_id // "-"), (.auto_merge != null | tostring)] | @tsv')" ||
-		fail "reading the open proposals failed"
-	while IFS=$'\t' read -r num ref full uid hsha nid auto; do
-		[ -n "$num" ] || continue
-		[[ "$num" =~ ^[0-9]+$ ]] || fail "reading the open proposals failed"
-		if [ "$full" = "$REPO" ] && [[ "$ref" =~ $JOB_BRANCH_RE ]] && [ "$uid" = "$BOT_ID" ]; then
-			[[ "$hsha" =~ $SHA_RE ]] || fail "reading the open proposals failed"
-			mine+=("$num|$ref|$hsha|$nid|$auto")
-		fi
-	done <<<"$list"
-
-	if [ "${#mine[@]}" -gt 1 ]; then
-		for rec in "${mine[@]}"; do
-			IFS='|' read -r num _ <<<"$rec"
-			names+="${names:+, }#$num"
-		done
-		fail "more than one proposal is open ($names); they are left alone"
-	fi
-	if [ "${#mine[@]}" -eq 0 ]; then
+	if [ "${#MINE[@]}" -eq 0 ]; then
 		new_proposal "$base_sha"
-	else
-		IFS='|' read -r num ref hsha nid auto <<<"${mine[0]}"
+	elif [ "${#MINE[@]}" -eq 1 ]; then
+		local num="" ref="" hsha="" nid="" auto=""
+		IFS='|' read -r num ref hsha nid auto <<<"${MINE[0]}"
 		update_proposal "$num" "$ref" "$hsha" "$nid" "$auto"
+	else
+		refuse_many
 	fi
+}
+
+# watch: the run with nothing to propose. It judges the job's open proposal the same way
+# propose does, and writes nothing that qualifies; it never commits, opens or enables.
+watch() {
+	job_checks
+	list_mine
+	if [ "${#MINE[@]}" -eq 0 ]; then
+		exit 0
+	fi
+	review_open
+	local num="" ref="" hsha="" nid="" auto=""
+	IFS='|' read -r num ref hsha nid auto <<<"${MINE[0]}"
+	printf '#%s is waiting for its checks\n' "$num"
 }
 
 case "${1:-}" in
 sync) sync ;;
 propose) propose ;;
-*) fail "usage: version-bump.sh sync|propose" ;;
+watch) watch ;;
+*) fail "usage: version-bump.sh sync|propose|watch" ;;
 esac

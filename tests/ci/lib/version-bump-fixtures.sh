@@ -370,6 +370,11 @@ has() {
 	[[ "$1" == *"$2"* ]]
 }
 
+# lacks BLOCK NEEDLE: BLOCK does not hold NEEDLE
+lacks() {
+	[[ "$1" != *"$2"* ]]
+}
+
 # top_block KEY: the lines under the top-level KEY of the workflow
 top_block() {
 	awk -v k="$1" '$0 ~ ("^" k ":") { f = 1; next } /^[^ #]/ { f = 0 } f && NF' "$WF"
