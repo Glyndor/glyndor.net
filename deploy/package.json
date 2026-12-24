@@ -1,0 +1,8 @@
+{
+	"name": "glyndor-net-deploy",
+	"private": true,
+	"packageManager": "bun@1.3.14",
+	"devDependencies": {
+		"wrangler": "4.177.0"
+	}
+}
