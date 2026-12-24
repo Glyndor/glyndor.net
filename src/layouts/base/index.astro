@@ -15,9 +15,12 @@ interface Props {
 	// Explicit og:image override (a blog post's own banner). Falls back to
 	// the product/org banner lookup below when omitted.
 	ogImage?: ImageMetadata;
+	// The error pages: kept out of search results, with no canonical URL or
+	// language alternates.
+	noindex?: boolean;
 }
 
-const { locale, title, description, ogImage: ogImageOverride } = Astro.props;
+const { locale, title, description, ogImage: ogImageOverride, noindex = false } = Astro.props;
 const t = getDictionary(locale);
 const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
 
@@ -51,11 +54,11 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/png" href="/icon.png" />
 		<link rel="apple-touch-icon" href="/apple-icon.png" />
-		<link rel="canonical" href={canonical} />
-		{alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
-		<link rel="alternate" hreflang="x-default" href={defaultHref} />
+		{!noindex && <link rel="canonical" href={canonical} />}
+		{!noindex && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+		{!noindex && <link rel="alternate" hreflang="x-default" href={defaultHref} />}
 		<meta name="theme-color" content="#181a18" />
-		<meta name="robots" content="index, follow" />
+		<meta name="robots" content={noindex ? "noindex" : "index, follow"} />
 		<meta property="og:locale" content={locale} />
 		{
 			locales
@@ -68,7 +71,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:type" content="website" />
-		<meta property="og:url" content={canonical} />
+		{!noindex && <meta property="og:url" content={canonical} />}
 		<meta property="og:site_name" content={t.site.name} />
 		<meta property="og:image" content={ogImage} />
 		<meta property="og:image:width" content={String(og.attributes.width)} />

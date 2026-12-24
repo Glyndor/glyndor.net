@@ -92,6 +92,12 @@ export const es: Dictionary = {
 		page: "Página",
 		pageOfSeparator: "de",
 	},
+	notFound: {
+		title: "Página no encontrada",
+		message: "La dirección no corresponde a ninguna página de este sitio.",
+		home: "Volver al inicio",
+		projects: "Ver los proyectos",
+	},
 	statuses: {
 		inDevelopment: "En desarrollo",
 		released: "Publicado",

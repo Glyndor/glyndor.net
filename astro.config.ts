@@ -46,6 +46,10 @@ export default defineConfig({
 	},
 	integrations: [
 		sitemap({
+			// The 404 pages are noindex and must not be advertised. The
+			// integration only filters /404 and /500 by itself, so the Spanish
+			// one (/es/404) needs this.
+			filter: (page) => !/(^|\/)404\/?$/.test(new URL(page).pathname),
 			// The en/es routes use locale-specific slugs (proyectos, apoyar — see
 			// src/lib/i18n), so the sitemap integration's own prefix-based i18n
 			// pairing can't match alternates; pair them by hand with the same
