@@ -5,6 +5,7 @@ from pathlib import Path
 import check_csp
 import fixture
 import pages
+import references
 
 
 def with_body(test, body):
@@ -537,6 +538,81 @@ class Policy(unittest.TestCase):
         # The body opens at the slash and ends the head, so the policy after it is in the body.
         errors = policy_moved(self, '<link rel="stylesheet"', f'<body/>{POLICY}<link rel="stylesheet"')
         self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+
+class ReferenceForms(unittest.TestCase):
+    """How a browser reads a reference: a reference it sends to another host is never this site's."""
+
+    def test_a_reference_with_two_or_more_leading_slashes_is_not_this_site(self):
+        for reference in ("///evil.example/x.js", "////evil.example/x.js", "/\\/evil.example/x.js", "\\\\\\evil.example/x.js"):
+            with self.subTest(reference=reference):
+                self.assertFalse(references.served_by_this_site(reference, "/"))
+
+    def test_a_scheme_reference_to_another_host_or_with_an_explicit_port_is_not_this_site(self):
+        # The port is kept on purpose: the host must match exactly, so https://glyndor.net:443 is refused too.
+        for reference in (
+            "https:///glyndor.net.evil.example/x.js",
+            "https:/evil.example/x.js",
+            "https:evil.example/x.js",
+            "https://glyndor.net@evil.example/",
+            "https://glyndor.net./x.js",
+            "https://glyndor.net:443/x.js",
+        ):
+            with self.subTest(reference=reference):
+                self.assertFalse(references.served_by_this_site(reference, "/"))
+
+    def test_a_root_relative_reference_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("/x.js", "/"))
+
+    def test_a_bare_relative_reference_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("x.js", "/"))
+
+    def test_a_dot_relative_reference_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("./x.js", "/"))
+
+    def test_a_parent_relative_reference_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("../x.js", "/"))
+
+    def test_an_absolute_reference_to_this_host_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("https://glyndor.net/x.js", "/"))
+
+    def test_an_upper_case_absolute_reference_to_this_host_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("HTTPS://GLYNDOR.NET/x.js", "/"))
+
+    def test_a_fragment_on_a_reference_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("/x.js#top", "/"))
+
+    def test_an_empty_query_on_a_reference_is_this_site(self):
+        self.assertTrue(references.served_by_this_site("/x.js?", "/"))
+
+
+class SvgScript(unittest.TestCase):
+    """A script in an SVG reads its file from href or xlink:href, and is checked as its src would be."""
+
+    def test_a_foreign_svg_script_href_is_refused(self):
+        errors = with_body(self, '<svg><script href="https://evil.example/a.js"></script></svg>')
+        self.assertEqual(errors, ["index.html: https://evil.example/a.js is not served by this site"])
+
+    def test_a_foreign_svg_script_xlink_href_is_refused(self):
+        errors = with_body(self, '<svg><script xlink:href="https://evil.example/a.js"></script></svg>')
+        self.assertEqual(errors, ["index.html: https://evil.example/a.js is not served by this site"])
+
+    def test_an_html_script_href_is_not_read_as_its_file(self):
+        errors = with_body(self, '<script href="https://cdn.example/x.js">alert(1)</script>')
+        self.assertEqual(errors, ["index.html: inline script without a hash in the policy"])
+
+    def test_an_svg_script_href_of_another_host_is_read_as_its_file(self):
+        errors = with_body(self, '<svg><script href="https://cdn.example/x.js">alert(1)</script></svg>')
+        self.assertEqual(errors, ["index.html: https://cdn.example/x.js is not served by this site"])
+
+    def test_a_local_svg_script_href_is_served_by_this_site(self):
+        self.assertEqual(with_body(self, '<svg><script href="a.js"></script></svg>'), [])
+
+    def test_an_svg_script_with_two_or_more_sources_is_refused(self):
+        for sources in ('src="a.js" href="b.js"', 'href="a.js" xlink:href="b.js"', 'src="a.js" xlink:href="b.js"'):
+            with self.subTest(sources=sources):
+                errors = with_body(self, f"<svg><script {sources}></script></svg>")
+                self.assertEqual(errors, ["index.html: script has more than one of src, href and xlink:href"])
 
 
 if __name__ == "__main__":

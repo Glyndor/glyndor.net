@@ -8,7 +8,13 @@ import fixture
 
 class Names(unittest.TestCase):
     def assertRefused(self, name):
-        parent = Path(tempfile.gettempdir())
+        # A folder made for this test alone: the escaped names are looked for in it, never in a shared temporary folder.
+        private = tempfile.TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        saved = tempfile.tempdir
+        tempfile.tempdir = private.name
+        self.addCleanup(setattr, tempfile, "tempdir", saved)
+        parent = Path(private.name)
         with self.assertRaises(ValueError) as caught:
             fixture.build(self, {name: "<p>x</p>"})
         self.assertIn(name, str(caught.exception))
