@@ -43,8 +43,23 @@ jobs:
         run: bun run build
       - name: The site checks check what they say
         run: python3 -I -B -m unittest discover -s scripts/ci/site
+      - name: The deploy workflow checks what it says
+        run: bash ./tests/ci/deploy-workflow.test.sh
       - name: Check the built site
         run: python3 -I -B scripts/ci/site/run.py dist
+      # The deploy workflow only runs on main, so its configuration and its
+      # tool are exercised here, with no credential, before they get there.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the deploy tool
+        working-directory: deploy
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: The deploy configuration parses
+        run: ./deploy/node_modules/.bin/wrangler deploy --dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"
 
   action-pins:
     name: action pins

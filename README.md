@@ -53,6 +53,14 @@ fires a `repository_dispatch`. A changed tag opens a PR against
 `src/data/versions.json`, reviewed like any other change — there is no
 network call at build time, so the built site stays reproducible.
 
+## Deploying
+
+The site is published by the deploy workflow (`.github/workflows/deploy.yml`) on a push to `main`, and only when the repository variable `SITE_DEPLOY` is `on`.
+
+After publishing, the workflow checks the served home page: it must equal the built `dist/index.html`, byte for byte, and the build marker `/build.json` must name the commit that was built. The Cloudflare zone must therefore not rewrite HTML (email obfuscation, injected scripts, minification): a rewritten page fails the check, and a good deploy is rolled back to the version that was in service, where there was one.
+
+A failed check rolls the site back to the version that was in service and opens an issue. Two cases do not roll back. On a first deploy there is no version to go back to, so the new build stays in service and the issue says a person must look; the same happens when the version in service cannot be read. A check that refused its own arguments (a bad `SITE_URL`, or none at all) neither checks nor rolls back: the run fails and an issue says so.
+
 ## License
 
 [MIT](./LICENSE).
