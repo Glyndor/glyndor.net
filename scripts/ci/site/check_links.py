@@ -1,8 +1,23 @@
-"""Every reference into the site is served directly: no 404 and no redirect."""
+"""Every reference into the site is served directly: no 404 and no redirect.
 
+An install command (a curl or wget line) that fetches from a Glyndor host must name an
+address the site serves: a file of the built site, a redirect the zone has, or a package
+host's install script or key.
+"""
+
+import re
+from html import unescape
 from urllib.parse import urlsplit
 
 from pages import internal_path, own_host, resolve
+
+# The text of an install command in the page source; it stops at a tag or a quote.
+INSTALL_COMMAND = re.compile(r"\b(?:curl|wget)\b[^<>\"]*")
+URL = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"|;&<>()`]+", re.IGNORECASE)
+PACKAGE_HOSTS = ("apt.glyndor.net", "rpm.glyndor.net", "pacman.glyndor.net")
+INSTALL_PATH = re.compile(r"/install/[a-z0-9-]+")
+KEY_PATHS = ("/glyndor-archive-keyring.deb", "/glyndor-pacman-key.asc")
+REDIRECT_PATH = re.compile(r"/[a-z0-9-]+/install/(?:unix|windows|apt)")
 
 ATTRIBUTES = {
     "a": "href",
@@ -69,6 +84,44 @@ def problem(dist, page, reference):
     return None
 
 
+def _is_glyndor(host):
+    return host == "glyndor.net" or host.endswith(".glyndor.net")
+
+
+def _served_install(dist, parts):
+    """True when an https address of a Glyndor host is one an install command may fetch."""
+    netloc = parts.netloc.lower()
+    if netloc == "glyndor.net":
+        return resolve(dist, parts.path) is not None or REDIRECT_PATH.fullmatch(parts.path) is not None
+    if netloc in PACKAGE_HOSTS:
+        return INSTALL_PATH.fullmatch(parts.path) is not None or parts.path in KEY_PATHS
+    return False
+
+
+def install_problem(dist, page, url):
+    """The finding for one address of an install command, or None when it is served."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return f"{page.name}: install command to an address the site does not serve {url}"
+    if not _is_glyndor(host):
+        return None
+    if parts.scheme == "http":
+        return f"{page.name}: install command over http {url}"
+    if parts.scheme != "https" or not _served_install(dist, parts):
+        return f"{page.name}: install command to an address the site does not serve {url}"
+    return None
+
+
+def install_urls(page):
+    """The distinct addresses named by the install commands of a page, in order."""
+    urls = []
+    for match in INSTALL_COMMAND.finditer(page.text):
+        urls.extend(URL.findall(unescape(match.group(0))))
+    return list(dict.fromkeys(urls))
+
+
 def check(dist, built):
     # Files that cannot be read as pages never reach `built`; this check runs on
     # every run, so it reports them here.
@@ -76,6 +129,10 @@ def check(dist, built):
     for page in built:
         for reference in references(page):
             finding = problem(dist, page, reference)
+            if finding:
+                errors.append(finding)
+        for url in install_urls(page):
+            finding = install_problem(dist, page, url)
             if finding:
                 errors.append(finding)
     return errors
