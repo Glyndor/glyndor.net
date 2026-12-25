@@ -26,7 +26,7 @@ const projects = await getBlogProjects(locale);
 const head = listingHead({
 	title: t.blog.title,
 	siteName: t.site.name,
-	subtitle: t.blog.subtitle,
+	subtitle: t.blog.projectSubtitle.replace("{project}", project ?? ""),
 	pageWord: t.blog.page,
 	ofWord: t.blog.pageOfSeparator,
 	current: page.currentPage,

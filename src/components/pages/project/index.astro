@@ -22,6 +22,7 @@ interface ProjectData {
 	version?: string;
 	url?: string;
 	scope?: string;
+	requirements?: string;
 	componentOf?: { name: string; slug: string };
 	components?: readonly {
 		name: string;
@@ -102,7 +103,7 @@ const softwareApplicationLd = {
 				)}
 			/>
 			{t.statuses[data.status]}
-			{version && <span class="min-w-0 wrap-anywhere font-semibold text-accent">· {version}</span>}
+			{version && <span class="min-w-0 wrap-anywhere font-semibold normal-case text-accent">· {version}</span>}
 		</p>
 		<h1 class="mt-3 text-3xl font-semibold sm:text-4xl">
 			<span class="text-muted-foreground/40" aria-hidden="true">~/</span>{data.name}
@@ -125,12 +126,21 @@ const softwareApplicationLd = {
 	</div>
 
 	<!-- summary -->
-	<p class="rise anim-at-180 mt-8 max-w-4xl text-pretty leading-relaxed">
+	<p class="rise anim-at-180 mt-8 max-w-2xl text-pretty leading-relaxed">
 		{data.summary}
 	</p>
 
 	<!-- install -->
-	{install.length > 0 && <InstallSection install={install} prompt={prompt} />}
+	{
+		install.length > 0 && (
+			<InstallSection
+				install={install}
+				prompt={prompt}
+				locale={locale}
+				requirements={data.requirements}
+			/>
+		)
+	}
 
 	<!-- features / benchmarks -->
 	<DocsSection data={data} prompt={prompt} t={t} charts={charts} />

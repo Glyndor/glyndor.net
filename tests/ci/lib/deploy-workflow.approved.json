@@ -61,6 +61,7 @@
           "uses": "actions/upload-artifact@<commit>",
           "with": {
             "if-no-files-found": "error",
+            "include-hidden-files": true,
             "name": "site",
             "path": "dist",
             "retention-days": 7

@@ -4,10 +4,10 @@ import Check from "@/components/icons/check/index.astro";
 import Copy from "@/components/icons/copy/index.astro";
 import Linux from "@/components/icons/linux/index.astro";
 import Windows from "@/components/icons/windows/index.astro";
-import type { InstallMethod } from "@/data/install";
+import type { ResolvedInstallMethod } from "@/data/install";
 
 interface Props {
-	methods: InstallMethod[];
+	methods: ResolvedInstallMethod[];
 }
 
 const { methods } = Astro.props;
@@ -30,7 +30,7 @@ const single = methods.length === 1;
 							aria-controls={`install-panel-${i}`}
 							tabindex={i === 0 ? 0 : -1}
 							data-install-tab={i}
-							class="install-tab flex flex-col items-start gap-0.5 border border-b-0 border-border-strong px-3 py-1.5 text-left text-muted-foreground transition-colors aria-selected:border-border-strong aria-selected:bg-card/50 aria-selected:text-foreground"
+							class="install-tab flex flex-col items-start gap-0.5 border border-b-0 border-border-strong px-3 py-1.5 text-left text-muted-foreground transition-colors cursor-pointer select-none max-sm:border-b aria-selected:border-b-2 aria-selected:border-border-strong aria-selected:border-b-accent aria-selected:bg-card/50 aria-selected:text-foreground"
 						>
 							<span class="flex items-center gap-1.5 text-xs">
 								{Icon ? (
@@ -74,7 +74,7 @@ const single = methods.length === 1;
 							</div>
 						)}
 						<div class="flex items-center gap-2 px-3 py-2">
-							<pre class="min-w-0 flex-1 overflow-x-auto text-xs text-foreground/90"><code>{method.command}</code></pre>
+							<pre class="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-xs text-foreground/90"><code>{method.command}</code></pre>
 							<button
 								type="button"
 								data-copy={method.command}
@@ -85,6 +85,11 @@ const single = methods.length === 1;
 								<Check class="icon-check hidden size-3.5 text-signal-green" />
 							</button>
 						</div>
+						{method.note && (
+							<p class="border-t border-border-strong px-3 py-2 text-xs text-muted-foreground">
+								{method.note}
+							</p>
+						)}
 					</div>
 				);
 			})

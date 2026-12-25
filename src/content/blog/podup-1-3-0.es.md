@@ -2,7 +2,7 @@
 urlSlug: podup-1-3-0
 locale: es
 title: "podup 1.3.0"
-description: "Podman 5 ya es el piso de API exigido, más paridad CLI con docker-compose, labels de propiedad en quadlet, y un fix de seguridad que limita la lectura de secrets de build."
+description: "Podman 5 es el piso de API exigido, paridad CLI con docker-compose, labels de propiedad en quadlet y un fix que limita la lectura de secrets de build."
 date: 2026-06-24
 project: podup
 banner: ../../assets/og/blog/podup-1-3-0.es.png
