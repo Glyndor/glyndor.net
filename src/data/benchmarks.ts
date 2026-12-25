@@ -20,8 +20,8 @@ export interface ProductBenchmarks {
 }
 
 // Source: https://github.com/Glyndor/podup/blob/main/docs/benchmarks.md
-// podup 3.4.1 vs. docker-compose 5.1.3 vs. podman-compose 1.5.0, all three
-// against the same rootless Podman 5.7.0 instance.
+// podup 5.10.8 vs. docker-compose 5.5.1 vs. podman-compose 1.6.0, Podman 5.7.0,
+// run 2026-09-29, the same-engine tables of that run.
 const podupCategories = [
 	"single · up",
 	"scale · up",
@@ -40,14 +40,14 @@ export const benchmarks: Record<string, ProductBenchmarks> = {
 			scale: "linear",
 			categories: podupCategories,
 			series: [
-				{ name: "podup", values: [8.1, 8.1, 8.2, 8.2, 8.3, 8.6, 8.1, 7.8] },
+				{ name: "podup", values: [6.0, 6.1, 6.0, 6.1, 6.3, 6.9, 6.0, 5.5] },
 				{
 					name: "docker-compose",
-					values: [29.8, 29.7, 30.0, 29.9, 31.0, 34.5, 30.5, 29.8],
+					values: [29.7, 30.0, 30.1, 30.3, 31.5, 34.6, 61.1, 29.3],
 				},
 				{
 					name: "podman-compose",
-					values: [52.9, 52.6, 53.0, 52.8, 53.7, 53.9, 65.5, 50.4],
+					values: [52.5, 52.9, 52.5, 52.4, 53.2, 53.5, 65.6, 49.2],
 				},
 			],
 		},
@@ -56,14 +56,14 @@ export const benchmarks: Record<string, ProductBenchmarks> = {
 			scale: "log",
 			categories: podupCategories,
 			series: [
-				{ name: "podup", values: [99.5, 194.5, 114.9, 107, 390, 1130, 239.2, 8.7] },
+				{ name: "podup", values: [92.4, 197, 110.4, 105, 393, 1132, 285, 7.9] },
 				{
 					name: "docker-compose",
-					values: [125.6, 402.2, 150.7, 139, 511, 1571, 318.1, 24.8],
+					values: [118.4, 385, 186, 159, 899, 2971, 1469, 29.3],
 				},
 				{
 					name: "podman-compose",
-					values: [477.5, 470.6, 716.5, 993, 2925, 9672, 377.9, 122.6],
+					values: [417.4, 1085, 595.3, 920.9, 2259, 7319, 368, 120.9],
 				},
 			],
 		},

@@ -80,6 +80,8 @@ export const en = {
 	blog: {
 		title: "Blog",
 		subtitle: "Releases and news from across Glyndor.",
+		projectSubtitle:
+			"Releases and news about {project}: new versions, fixes and the changes that affect how you run it.",
 		empty: "No posts yet.",
 		allTopics: "All",
 		backToBlog: "Back to blog",
@@ -98,6 +100,10 @@ export const en = {
 		home: "Back to the home page",
 		projects: "Browse the projects",
 	},
+	installNotes: {
+		pacmanUpgrade:
+			"Runs a full system upgrade (pacman -Syu) and replaces netavark and aardvark-dns with the Glyndor builds.",
+	},
 	statuses: {
 		inDevelopment: "In development",
 		released: "Released",
@@ -107,6 +113,8 @@ export const en = {
 		helmly: {
 			name: "helmly",
 			tagline: "A secure self-hosted hosting panel.",
+			metaDescription:
+				"Self-hosted hosting panel that manages firewalls, ports, SSH, containers and WireGuard tunnels from one place.",
 			summary:
 				"helmly manages firewalls, ports, SSH, containers and WireGuard tunnels from one place — a cPanel/Plesk/Coolify alternative you host yourself. Built on lightweight Rust + Next.js, secure by default and built to ASVS Level 3. Runs single-server, or controls a fleet of agents over WireGuard and mTLS.",
 			features: [
@@ -130,40 +138,47 @@ export const en = {
 		podup: {
 			name: "podup",
 			tagline: "docker-compose, translated to rootless Podman.",
+			metaDescription:
+				"Runs docker-compose.yml files on rootless Podman: a single command-line program, drop-in for docker-compose, with signed releases.",
 			summary:
-				"podup reads your docker-compose.yml and runs it on rootless Podman — both a Rust library and a standalone CLI you can adopt as a drop-in docker-compose replacement. Cross-platform, signed releases, and headed for official Debian and Ubuntu packaging.",
+				"podup reads your docker-compose.yml and runs it on rootless Podman: a standalone command-line program you can adopt as a drop-in docker-compose replacement. Cross-platform, with signed releases and Glyndor's own signed repositories for Debian, Ubuntu, Fedora, openSUSE and Arch Linux.",
 			features: [
 				"Drop-in docker-compose replacement",
 				"Rootless Podman, secure by default",
-				"Standalone CLI and Rust library",
+				"Standalone command-line program",
 				"Signed, attested cross-platform releases",
 			],
 			status: "released" as StatusKey,
 			repo: "https://github.com/Glyndor/podup",
+			requirements:
+				"Needs Podman 6.2.0 or newer. On macOS and Windows, a running podman machine.",
 			benchmarks: {
 				highlight:
-					"Single up: 8.1 MiB / 6.0 ms, vs. 29.8 MiB / 30.4 ms for docker-compose and 52.9 MiB / 469.7 ms for podman-compose — podup runs as a static binary talking directly to the Podman service.",
+					"Single up, peak memory / CPU time: 6.0 MiB / 7.0 ms, vs. 29.7 MiB / 35.3 ms for docker-compose and 52.5 MiB / 475.4 ms for podman-compose. Measured with podup 5.10.8 on Podman 5.7.0; not yet re-measured on Podman 6.2.",
 				url: "https://github.com/Glyndor/podup/blob/main/docs/benchmarks.md",
 			},
 		},
 		epistle: {
 			name: "epistle",
 			tagline: "A headless, self-hosted mail server.",
+			metaDescription:
+				"Headless, self-hosted mail server with SMTP, IMAP, DKIM, SPF, DMARC and TLS, driven through an API and a CLI.",
 			summary:
-				"SMTP, IMAP and modern email security — DKIM, SPF, DMARC and TLS — exposed through an API and CLI, with no UI to get in the way. Runs standalone or integrated with helmly. Filesystem-only storage, minimal dependencies, and the same security DNA as the rest of Glyndor.",
+				"SMTP, IMAP and modern email security — DKIM, SPF, DMARC and TLS — exposed through an API and CLI, with no UI to get in the way. Mail stored as files on disk, PostgreSQL and ClamAV running as containers in its own stack, and the same security DNA as the rest of Glyndor.",
 			features: [
 				"SMTP and IMAP4rev2",
 				"DKIM, SPF, DMARC and TLS",
 				"API-first and CLI-driven",
-				"Filesystem storage, no external services",
+				"Mail on disk, PostgreSQL and ClamAV in its own stack",
 			],
 			status: "released" as StatusKey,
 			repo: "https://github.com/Glyndor/epistle",
+			requirements: "Needs Podman 6.2 or newer and podup 6.0 or newer.",
 			components: [
 				{
 					name: "epistle-panel",
 					description:
-						"Next.js admin UI on top of the epistle API: domains, mailboxes, email security and queues. Pairs with epistle; the server stays headless.",
+						"Next.js admin UI on top of the epistle API: domains, accounts, mailboxes, queues and deliveries. Pairs with epistle; the server stays headless.",
 					repo: "https://github.com/Glyndor/epistle-panel",
 					status: "inDevelopment" as StatusKey,
 				},
@@ -172,6 +187,8 @@ export const en = {
 		authcore: {
 			name: "authcore",
 			tagline: "Drop-in authentication for Go, secure by default.",
+			metaDescription:
+				"Standalone Go library for authentication: Argon2id hashing, EdDSA JWTs, API keys and OIDC or OAuth2 login. No server to run.",
 			summary:
 				"authcore is a standalone Go library for authentication: Argon2id password hashing, EdDSA JWTs with refresh rotation, opaque API keys, OIDC + OAuth2 social login, and email/username validation — secure by default, zero boilerplate to wire up. No server to run; it's a dependency, not a service.",
 			features: [
@@ -188,6 +205,8 @@ export const en = {
 	helmlyAgent: {
 		name: "helmly-agent",
 		tagline: "The hardened agent behind every managed server.",
+		metaDescription:
+			"Hardened Rust daemon on each helmly-managed server, running Ed25519-signed commands over WireGuard and mTLS.",
 		summary:
 			"A hardened Rust daemon installed on each server helmly manages. It executes only Ed25519-signed commands and reports telemetry back over WireGuard + mTLS — a component of helmly, never exposed on its own.",
 		features: [
@@ -203,13 +222,15 @@ export const en = {
 	epistlePanel: {
 		name: "epistle-panel",
 		tagline: "The admin UI for epistle.",
+		metaDescription:
+			"Web admin panel for the epistle mail server: domains, accounts, queues, deliveries and the suppression list, in six languages.",
 		summary:
-			"A Next.js admin interface on top of epistle's API: manage domains, mailboxes, email security (DKIM/SPF/DMARC) and queues. The mail server stays headless — epistle-panel is just another API consumer, bilingual from day one.",
+			"A Next.js admin interface on top of epistle's API: manage domains, accounts, queues, deliveries and the suppression list. The mail server stays headless — epistle-panel is just another API consumer, available in six languages.",
 		features: [
-			"Domains and mailboxes",
-			"Email security: DKIM, SPF, DMARC",
+			"Domains, accounts and mailboxes",
+			"Suppression list",
 			"Queue and delivery insight",
-			"Bilingual (en + es), API-driven",
+			"Six languages, API-driven",
 		],
 		status: "inDevelopment" as StatusKey,
 		repo: "https://github.com/Glyndor/epistle-panel",
@@ -217,7 +238,7 @@ export const en = {
 	},
 	support: {
 		title: "Support Glyndor",
-		intro: "Glyndor is open source and self-funded. Donations keep the servers running, the security audits happening, and every project free and open.",
+		intro: "Glyndor is open source and self-funded. Donations keep the servers running, give time to security audits, and keep every project free and open.",
 		funds: [
 			"Infrastructure for demos and public deployments",
 			"Time for development, audits and releases",

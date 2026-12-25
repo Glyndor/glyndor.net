@@ -9,6 +9,6 @@ const t = getDictionary(locale);
 const p = t.projects[project];
 ---
 
-<Base locale={locale} title={`${p.name} — ${t.site.name}`} description={p.tagline}>
+<Base locale={locale} title={`${p.name} — ${t.site.name}`} description={p.metaDescription}>
 	<Project locale={locale} data={p} />
 </Base>

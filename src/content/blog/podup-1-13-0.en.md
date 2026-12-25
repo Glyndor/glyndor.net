@@ -2,7 +2,7 @@
 urlSlug: podup-1-13-0
 locale: en
 title: "podup 1.13.0"
-description: "Quadlet now discovers and merges compose override files, plus fixes for the no-TTY flag, .containerignore, silent pull failures, and logs hanging on pipe close."
+description: "Quadlet discovers and merges compose override files, plus fixes for the no-TTY flag, .containerignore, silent pull failures and logs hanging on pipe close."
 date: 2026-07-20
 project: podup
 banner: ../../assets/og/blog/podup-1-13-0.en.png
