@@ -19,7 +19,7 @@ jobs:
   build:
     name: Lint, build & test
     runs-on: ubuntu-26.04
-    # Bound: the build of 108 pages took 4.4 s and lint and check a few seconds more,
+    # Bound: the build of 106 pages took 4.4 s and lint and check a few seconds more,
     # so the job is mostly the install; ten minutes is the floor for any job here.
     timeout-minutes: 10
     permissions:
@@ -37,8 +37,14 @@ jobs:
         run: bun run lint
       - name: Check
         run: bun run check
+      - name: Unit tests
+        run: bun run test
       - name: Build
         run: bun run build
+      - name: The site checks check what they say
+        run: python3 -I -B -m unittest discover -s scripts/ci/site
+      - name: Check the built site
+        run: python3 -I -B scripts/ci/site/run.py dist
 
   action-pins:
     name: action pins
