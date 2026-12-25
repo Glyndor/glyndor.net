@@ -5,6 +5,7 @@ export type StatusKey = "inDevelopment" | "released" | "comingSoon";
 export const en = {
 	site: {
 		name: "Glyndor",
+		skipToContent: "Skip to content",
 		tagline: "Secure, self-hosted infrastructure you actually own.",
 		description:
 			"Glyndor builds open-source, security-first tools for self-hosting: a hosting panel, a rootless container runner, and a headless mail server.",

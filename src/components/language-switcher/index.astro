@@ -12,7 +12,7 @@ const { locale } = Astro.props;
 const basePath = stripLocale(Astro.url.pathname);
 ---
 
-<details class="group relative font-mono text-xs">
+<details class="group relative font-mono text-xs" data-language-menu>
 	<summary
 		class="flex cursor-pointer list-none items-center gap-1 rounded-md border border-border-strong bg-card/60 px-2 py-1.5 backdrop-blur transition-colors hover:border-accent/40 sm:gap-2 sm:px-2.5 [&::-webkit-details-marker]:hidden"
 	>
@@ -65,3 +65,29 @@ const basePath = stripLocale(Astro.url.pathname);
 		}
 	</div>
 </details>
+
+<script>
+	(() => {
+		document.querySelectorAll<HTMLDetailsElement>("[data-language-menu]").forEach((menu) => {
+			const summary = menu.querySelector("summary");
+
+			// Escape closes the open menu and returns focus to its trigger. It listens on the document: a
+			// mouse click does not focus the summary in every browser.
+			document.addEventListener("keydown", (e) => {
+				if (e.key !== "Escape" || !menu.open) return;
+				menu.open = false;
+				summary?.focus();
+			});
+
+			// Focus moving to an element outside the menu closes it without moving focus.
+			menu.addEventListener("focusout", (e) => {
+				const next = e.relatedTarget;
+				if (menu.open && next instanceof Node && !menu.contains(next)) menu.open = false;
+			});
+
+			document.addEventListener("pointerdown", (e) => {
+				if (menu.open && e.target instanceof Node && !menu.contains(e.target)) menu.open = false;
+			});
+		});
+	})();
+</script>
