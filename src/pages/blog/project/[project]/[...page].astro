@@ -3,6 +3,7 @@ import BlogIndex from "@/components/pages/blog-index/index.astro";
 import Base from "@/layouts/base/index.astro";
 import { getDictionary } from "@/lib/i18n";
 import { getBlogProjects, getPostsByLocale } from "@/lib/blog";
+import { listingHead } from "@/lib/page-title";
 import type { PaginateFunction } from "astro";
 
 export async function getStaticPaths({ paginate }: { paginate: PaginateFunction }) {
@@ -22,12 +23,18 @@ const t = getDictionary(locale);
 const { page } = Astro.props;
 const { project } = Astro.params;
 const projects = await getBlogProjects(locale);
+const head = listingHead({
+	title: t.blog.title,
+	siteName: t.site.name,
+	subtitle: t.blog.subtitle,
+	pageWord: t.blog.page,
+	ofWord: t.blog.pageOfSeparator,
+	current: page.currentPage,
+	last: page.lastPage,
+	project,
+});
 ---
 
-<Base
-	locale={locale}
-	title={`${project} — ${t.blog.title} — ${t.site.name}`}
-	description={t.blog.subtitle}
->
+<Base locale={locale} title={head.title} description={head.description}>
 	<BlogIndex locale={locale} page={page} projects={projects} activeProject={project} />
 </Base>

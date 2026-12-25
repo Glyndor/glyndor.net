@@ -95,7 +95,7 @@ const blogPostingLd = {
 						{t.blog.relatedProject}{" "}
 						<a
 							href={localizePath(`/projects/${entry.data.project}`, locale)}
-							class="text-accent transition-colors hover:underline"
+							class="text-accent underline underline-offset-4 transition-colors hover:no-underline"
 						>
 							{entry.data.project}
 						</a>
@@ -114,7 +114,7 @@ const blogPostingLd = {
 							<a
 								href={`https://github.com/${username.replace(/\[bot\]$/, "")}`}
 								target="_blank" rel="noopener"
-								class="text-accent transition-colors hover:underline"
+								class="text-accent underline underline-offset-4 transition-colors hover:no-underline"
 							>
 								{username}
 							</a>
