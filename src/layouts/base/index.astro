@@ -2,6 +2,7 @@
 import SiteFooter from "@/components/site-footer/index.astro";
 import SiteFooterNav from "@/components/site-footer-nav/index.astro";
 import SiteHeader from "@/components/site-header/index.astro";
+import { beaconIntegrity, beaconToken, beaconUrl } from "@/lib/analytics";
 import type { Locale } from "@/lib/i18n";
 import { defaultLocale, getDictionary, locales, localizePath, stripLocale } from "@/lib/i18n";
 import { canonicalUrl } from "@/lib/url";
@@ -96,7 +97,8 @@ const ogImage = new URL(og.src, Astro.site).href;
 			name: t.site.name,
 			url: "https://glyndor.net",
 		})}
-		/>	</head>
+		/>
+	</head>
 	<body class="crt grain relative flex h-dvh flex-col overflow-hidden">
 		<!-- Skip link: hidden until focused, then fixed above the header so the flex column never shifts -->
 		<a
@@ -113,5 +115,17 @@ const ogImage = new URL(og.src, Astro.site).href;
 			<SiteFooterNav locale={locale} />
 		</main>
 		<SiteFooter locale={locale} />
+		{
+			import.meta.env.PROD && (
+				<script
+					is:inline
+					defer
+					src={beaconUrl}
+					integrity={beaconIntegrity}
+					crossorigin="anonymous"
+					data-cf-beacon={JSON.stringify({ token: beaconToken })}
+				></script>
+			)
+		}
 	</body>
 </html>
