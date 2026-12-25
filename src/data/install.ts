@@ -18,8 +18,20 @@ export const installMethods: Record<string, InstallMethod[]> = {
 			label: "apt",
 			os: "linux",
 			platform: "Ubuntu / Debian",
+			command: "curl -fsSL https://apt.glyndor.net/install/podup | sudo sh",
+		},
+		{
+			label: "dnf / zypper",
+			os: "linux",
+			platform: "Fedora / RHEL / openSUSE",
+			command: "curl -fsSL https://rpm.glyndor.net/install/podup | sudo sh",
+		},
+		{
+			label: "pacman",
+			os: "linux",
+			platform: "Arch Linux",
 			command:
-				"curl -fsSLO https://apt.glyndor.net/glyndor-archive-keyring.deb &&\nsudo dpkg -i glyndor-archive-keyring.deb &&\nrm glyndor-archive-keyring.deb &&\nsudo apt update &&\nsudo apt install podup",
+				"curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/podup | sudo sh",
 		},
 		{
 			label: "brew",
@@ -46,10 +58,10 @@ export const installMethods: Record<string, InstallMethod[]> = {
 	],
 	epistle: [
 		{
-			label: "install script",
+			label: "apt",
 			os: "linux",
-			platform: "Linux",
-			command: "curl -fsSL https://glyndor.net/install/epistle | sh",
+			platform: "Ubuntu / Debian",
+			command: "curl -fsSL https://apt.glyndor.net/install/epistle | sudo sh",
 		},
 	],
 	authcore: [

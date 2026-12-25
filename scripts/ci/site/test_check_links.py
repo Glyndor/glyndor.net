@@ -171,6 +171,35 @@ class Links(unittest.TestCase):
     def test_an_xlink_href_on_a_link_is_followed(self):
         self.assertEqual(with_link(self, '<a xlink:href="/gone">x</a>'), ["es.html: broken link /gone"])
 
+    def test_the_old_epistle_install_command_is_refused(self):
+        self.assertEqual(
+            with_link(self, "<pre><code>curl -fsSL https://glyndor.net/install/epistle | sh</code></pre>"),
+            ["es.html: install command to an address the site does not serve https://glyndor.net/install/epistle"],
+        )
+
+    def test_each_current_install_command_passes(self):
+        commands = (
+            "curl -fsSL https://apt.glyndor.net/install/podup | sudo sh",
+            "curl -fsSL https://rpm.glyndor.net/install/podup | sudo sh",
+            "curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/podup | sudo sh",
+            "curl -fsSL https://apt.glyndor.net/install/epistle | sudo sh",
+            "curl -fsSL https://raw.githubusercontent.com/Glyndor/helmly/main/install.sh | sudo bash",
+        )
+        body = "".join(f"<pre><code>{command}</code></pre>" for command in commands)
+        self.assertEqual(with_link(self, body), [])
+
+    def test_an_install_command_to_an_unknown_glyndor_host_is_refused(self):
+        self.assertEqual(
+            with_link(self, "<pre><code>curl -fsSL https://get.glyndor.net/install/podup | sh</code></pre>"),
+            ["es.html: install command to an address the site does not serve https://get.glyndor.net/install/podup"],
+        )
+
+    def test_an_install_command_over_http_is_refused(self):
+        self.assertEqual(
+            with_link(self, "<pre><code>curl -fsSL http://apt.glyndor.net/install/podup | sudo sh</code></pre>"),
+            ["es.html: install command over http http://apt.glyndor.net/install/podup"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
