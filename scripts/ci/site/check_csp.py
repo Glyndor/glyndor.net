@@ -23,6 +23,7 @@ FALLBACKS = {
     "script-attr": ("script-src-attr", "script-src", "default-src"),
     "style-elem": ("style-src-elem", "style-src", "default-src"),
     "style-attr": ("style-src-attr", "style-src", "default-src"),
+    "connect": ("connect-src", "default-src"),
 }
 # Directives, other than the -src family, whose value is a list of sources.
 SOURCE_LIST_DIRECTIVES = ("form-action", "base-uri", "frame-ancestors")
@@ -55,6 +56,12 @@ ELEMENT_URLS = {"iframe": "src", "frame": "src", "embed": "src", "object": "data
 CONTROL = "".join(chr(code) for code in range(0x21))
 ASCII_WHITESPACE = re.compile(r"[ \t\n\f\r]+")
 ASCII_SPACES = " \t\n\f\r"
+# The analytics script and its report address. A copy of src/lib/analytics/index.ts on purpose:
+# a change is made in both places.
+ANALYTICS_ORIGIN = "https://static.cloudflareinsights.com"
+ANALYTICS_SCRIPT = f"{ANALYTICS_ORIGIN}/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+ANALYTICS_INTEGRITY = "sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw=="
+ANALYTICS_ENDPOINT = "https://cloudflareinsights.com"
 
 
 def pairs(policy):
@@ -148,6 +155,80 @@ def origin_findings(page, name, values):
     return [f"{page.name}: {name} allows {scheme}: content" for scheme in found]
 
 
+def is_scheme_source(value):
+    """Whether a source is a bare scheme such as https: or data:, which origin_findings judges."""
+    return re.fullmatch(r"[a-z][a-z0-9+.-]*:", value.lower()) is not None
+
+
+def foreign_host_findings(page, name, values):
+    """The host and URL sources a directive names, other than the two analytics addresses.
+
+    This site loads nothing from another host, so every directive that takes sources is held to it.
+    The script address is allowed only in script-src and script-src-elem, and the report address only
+    in connect-src. A wildcard host and a bare scheme are left to origin_findings.
+    """
+    allowed = {
+        "script-src": ANALYTICS_SCRIPT,
+        "script-src-elem": ANALYTICS_SCRIPT,
+        "connect-src": ANALYTICS_ENDPOINT,
+    }.get(name)
+    return [
+        f"{page.name}: {name} allows {value}"
+        for value in values
+        if not value.startswith("'")
+        and not is_scheme_source(value)
+        and not any_host(value)
+        and value != allowed
+    ]
+
+
+def analytics_origin(reference):
+    """Whether a reference is on the analytics origin, its scheme and host together."""
+    try:
+        parts = urlsplit(reference)
+    except ValueError:
+        return False
+    return f"{parts.scheme}://{parts.netloc}".lower() == ANALYTICS_ORIGIN
+
+
+def is_analytics_script(tag, attrs):
+    """Whether an element is a script that loads from the analytics origin and runs."""
+    return tag == "script" and attrs.get("type") != "application/ld+json" and analytics_origin(attrs.get("src", ""))
+
+
+def block_text(page, attrs):
+    """The text inside the script or style element whose attributes are these."""
+    return "".join(text for _, values, text in page.blocks if values is attrs)
+
+
+def analytics_script_findings(page, attrs, text):
+    """The findings for a script on the analytics origin: its path, integrity, crossorigin and text."""
+    errors = []
+    if attrs["src"] != ANALYTICS_SCRIPT:
+        # The same path under another spelling, such as an upper-case host or a query, is another address.
+        same_path = urlsplit(attrs["src"]).path == urlsplit(ANALYTICS_SCRIPT).path
+        errors.append(f"{page.name}: the analytics script has another {'address' if same_path else 'path'}")
+    if "integrity" not in attrs:
+        errors.append(f"{page.name}: the analytics script has no integrity")
+    elif attrs["integrity"] != ANALYTICS_INTEGRITY:
+        errors.append(f"{page.name}: the analytics script has another integrity")
+    if attrs.get("crossorigin", "").lower() != "anonymous":
+        errors.append(f'{page.name}: the analytics script has no crossorigin="anonymous"')
+    if text:
+        errors.append(f"{page.name}: the analytics script holds text")
+    return errors
+
+
+def analytics_policy_findings(page, policy):
+    """The findings for a page with the pinned analytics script, when its policy lacks the script or the address."""
+    errors = []
+    if ANALYTICS_SCRIPT not in effective(policy, "script-elem"):
+        errors.append(f"{page.name}: policy does not allow the analytics script")
+    if ANALYTICS_ENDPOINT not in effective(policy, "connect"):
+        errors.append(f"{page.name}: policy does not allow the analytics report address")
+    return errors
+
+
 def served_by_this_site(reference, base):
     """Whether a reference points at a file this site serves.
 
@@ -222,6 +303,7 @@ def check_policy(page):
     for n in policy:
         if takes_sources(n):
             errors += origin_findings(page, n, policy[n])
+            errors += foreign_host_findings(page, n, policy[n])
     return policy, index, errors
 
 
@@ -245,9 +327,17 @@ def check_page(page):
         stylesheet = tag == "style" or (tag == "link" and is_stylesheet(attrs))
         source = attrs.get("src") if executable else attrs.get("href") if stylesheet else None
         if source and not served_by_this_site(source, page.base):
-            errors.append(f"{page.name}: {source} is not served by this site")
+            if is_analytics_script(tag, attrs):
+                errors += analytics_script_findings(page, attrs, block_text(page, attrs))
+            else:
+                errors.append(f"{page.name}: {source} is not served by this site")
         if (executable or stylesheet) and index < position:
             errors.append(f"{page.name}: {tag} comes before the policy")
+    analytics = [attrs for tag, attrs in page.tags if is_analytics_script(tag, attrs)]
+    if len(analytics) > 1:
+        errors.append(f"{page.name}: {len(analytics)} analytics scripts, expected 1")
+    if any(attrs["src"] == ANALYTICS_SCRIPT for attrs in analytics):
+        errors += analytics_policy_findings(page, policy)
     opened = sum(1 for tag, _ in page.tags if tag in ("script", "style"))
     if opened != len(page.blocks) or any(tag in ("script", "style") for tag in page.startend):
         errors.append(f"{page.name}: a script or style element is not closed")

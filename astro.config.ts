@@ -1,6 +1,7 @@
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import { beaconEndpoint, beaconUrl } from "./src/lib/analytics";
 import { defaultLocale, locales, localizePath, stripLocale } from "./src/lib/i18n";
 
 const site = "https://glyndor.net";
@@ -20,12 +21,18 @@ export default defineConfig({
 		// script and stylesheet it builds.
 		csp: {
 			algorithm: "SHA-256",
+			// The analytics script is the one foreign script; its report address is the
+			// one foreign connection. Nothing else is allowed.
+			scriptDirective: {
+				resources: ["'self'", beaconUrl],
+			},
 			directives: [
 				"default-src 'self'",
 				// The grain texture and the smallest font subset are data: URLs.
 				"img-src 'self' data:",
 				"font-src 'self' data:",
 				"object-src 'none'",
+				`connect-src 'self' ${beaconEndpoint}`,
 			],
 		},
 	},

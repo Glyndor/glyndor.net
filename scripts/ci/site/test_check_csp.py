@@ -248,7 +248,9 @@ class Policy(unittest.TestCase):
 
     def test_a_host_source_is_not_an_any_origin_source(self):
         policy = f"default-src 'self'; script-src 'self' 'sha256-{fixture.DIGEST}' https://cdn.example; style-src 'self';"
-        self.assertEqual(replaced(self, fixture.CSP, policy), [])
+        errors = replaced(self, fixture.CSP, policy)
+        self.assertNotIn("index.html: script-src allows any origin", errors)
+        self.assertEqual(errors, ["index.html: script-src allows https://cdn.example"])
 
     def test_an_unclosed_script_fails(self):
         text = fixture.files()["index.html"].replace("</body></html>", "<script>alert(1)")
@@ -327,7 +329,9 @@ class Policy(unittest.TestCase):
 
     def test_a_subdomain_wildcard_is_not_an_any_origin_source(self):
         policy = f"default-src 'self'; script-src 'self' 'sha256-{fixture.DIGEST}' https://*.example.com; style-src 'self';"
-        self.assertEqual(replaced(self, fixture.CSP, policy), [])
+        errors = replaced(self, fixture.CSP, policy)
+        self.assertNotIn("index.html: script-src allows any origin", errors)
+        self.assertEqual(errors, ["index.html: script-src allows https://*.example.com"])
 
     def test_the_check_runs_with_deprecation_warnings_as_errors(self):
         with warnings.catch_warnings():
@@ -346,7 +350,9 @@ class Policy(unittest.TestCase):
 
     def test_a_host_with_any_scheme_is_not_an_any_origin_source(self):
         policy = f"default-src 'self'; script-src 'self' 'sha256-{fixture.DIGEST}' *://example.com; style-src 'self';"
-        self.assertEqual(replaced(self, fixture.CSP, policy), [])
+        errors = replaced(self, fixture.CSP, policy)
+        self.assertNotIn("index.html: script-src allows any origin", errors)
+        self.assertEqual(errors, ["index.html: script-src allows *://example.com"])
 
     def test_a_wildcard_host_in_default_src_allows_any_origin(self):
         policy = f"default-src https://*; script-src 'self' 'sha256-{fixture.DIGEST}'; style-src 'self';"
