@@ -73,6 +73,32 @@ class Headers(unittest.TestCase):
         text = REAL + "/*.jpg\n  ! X-Content-Type-Options\n"
         self.assertEqual(run(self, text), [f"_headers:{NEXT + 1}: detaches X-Content-Type-Options"])
 
+    def test_a_detach_of_permissions_policy_is_a_finding(self):
+        text = REAL + "/*.jpg\n  ! Permissions-Policy\n"
+        self.assertEqual(run(self, text), [f"_headers:{NEXT + 1}: detaches Permissions-Policy"])
+
+    def test_a_detach_of_permissions_policy_in_any_case_is_a_finding(self):
+        text = REAL + "/*.jpg\n  ! permissions-policy\n"
+        self.assertEqual(run(self, text), [f"_headers:{NEXT + 1}: detaches permissions-policy"])
+
+    def test_a_detach_of_permissions_policy_with_extra_spaces_is_a_finding(self):
+        text = REAL + "/*.jpg\n  !   Permissions-Policy  \n"
+        self.assertEqual(run(self, text), [f"_headers:{NEXT + 1}: detaches Permissions-Policy"])
+
+    def test_a_detach_of_each_required_header_is_a_finding(self):
+        for name in check_headers.REQUIRED:
+            with self.subTest(header=name):
+                text = REAL + f"/*.jpg\n  ! {name}\n"
+                self.assertEqual(run(self, text), [f"_headers:{NEXT + 1}: detaches {name}"])
+
+    def test_a_detach_of_each_enforced_header_is_a_finding(self):
+        # The enforced set and the detach rule read the same names, so a header added to
+        # the checks cannot be left out of the rule.
+        for name in sorted(check_headers.ENFORCED):
+            with self.subTest(header=name):
+                text = REAL + f"/*.jpg\n  ! {name}\n"
+                self.assertEqual(run(self, text), [f"_headers:{NEXT + 1}: detaches {name}"])
+
     def test_a_detach_of_a_header_outside_the_required_set_is_allowed(self):
         self.assertEqual(run(self, REAL + "/*.jpg\n  ! X-Robots-Tag\n"), [])
 

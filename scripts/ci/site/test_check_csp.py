@@ -15,6 +15,16 @@ def replaced(test, old, new):
     return fixture.report(test, check_csp, {"index.html": fixture.files()["index.html"].replace(old, new)})
 
 
+POLICY = f'<meta http-equiv="content-security-policy" content="{fixture.CSP}">'
+MISPLACED = ["index.html: a content policy outside <head> is ignored by browsers"]
+
+
+def policy_moved(test, where, placed):
+    """The site with its head policy taken out and the same policy written at another place."""
+    text = fixture.files()["index.html"].replace(POLICY, "", 1)
+    return fixture.report(test, check_csp, {"index.html": text.replace(where, placed, 1)})
+
+
 class Policy(unittest.TestCase):
     def test_a_good_site_passes(self):
         self.assertEqual(fixture.report(self, check_csp, {}), [])
@@ -452,6 +462,75 @@ class Policy(unittest.TestCase):
     def test_a_base_element_in_upper_case_is_a_finding(self):
         errors = with_body(self, '<BASE href="https://evil.example/">')
         self.assertIn("index.html: carries a <base> element", errors)
+
+    def test_a_policy_in_a_template_in_head_is_ignored(self):
+        errors = policy_moved(self, '<link rel="stylesheet"', f"<template>{POLICY}</template><link rel=\"stylesheet\"")
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+    def test_a_policy_in_a_noscript_in_head_is_ignored(self):
+        errors = policy_moved(self, '<link rel="stylesheet"', f"<noscript>{POLICY}</noscript><link rel=\"stylesheet\"")
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+    def test_a_policy_in_body_is_ignored(self):
+        errors = policy_moved(self, "<body>", f"<body>{POLICY}")
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+    def test_a_policy_after_head_is_ignored(self):
+        errors = policy_moved(self, "</head>", f"</head>{POLICY}")
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+    def test_a_policy_in_head_beside_a_template_and_a_noscript_in_body_is_read(self):
+        body = "<template><p>x</p></template><noscript><p>y</p></noscript>"
+        self.assertEqual(with_body(self, body), [])
+
+    def test_a_repeated_attribute_is_a_finding(self):
+        self.assertEqual(with_body(self, '<a href="/" href="/x">x</a>'), ["index.html: a repeats the attribute href"])
+
+    def test_a_repeated_http_equiv_is_read_at_its_first_value(self):
+        text = fixture.files()["index.html"].replace(
+            f'<meta http-equiv="content-security-policy" content="{fixture.CSP}">',
+            f'<meta http-equiv="refresh" http-equiv="content-security-policy" content="{fixture.CSP}">',
+        )
+        errors = fixture.report(self, check_csp, {"index.html": text})
+        self.assertEqual(
+            errors, ["index.html: 0 policies, expected 1", "index.html: meta repeats the attribute http-equiv"]
+        )
+
+    def test_a_repeated_content_is_read_at_its_first_value(self):
+        first = fixture.CSP.replace("default-src 'self'", "default-src 'none'")
+        repeated = f'content="{first}" content="{fixture.CSP}"'
+        text = fixture.files()["index.html"].replace(f'content="{fixture.CSP}"', repeated, 1)
+        errors = fixture.report(self, check_csp, {"index.html": text})
+        self.assertEqual(
+            errors, ["index.html: default-src is not 'self'", "index.html: meta repeats the attribute content"]
+        )
+
+    def test_two_policies_in_head_are_refused(self):
+        meta = f'<meta http-equiv="content-security-policy" content="{fixture.CSP}">'
+        text = fixture.files()["index.html"].replace(meta, meta + meta, 1)
+        self.assertEqual(fixture.report(self, check_csp, {"index.html": text}), ["index.html: 2 policies, expected 1"])
+
+    def test_a_policy_after_a_self_closing_template_is_ignored(self):
+        # The parser ignores the slash on template, so the template stays open over the policy.
+        errors = policy_moved(self, '<link rel="stylesheet"', f'<template/>{POLICY}<link rel="stylesheet"')
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+    def test_a_policy_after_a_self_closing_noscript_is_ignored(self):
+        errors = policy_moved(self, '<link rel="stylesheet"', f'<noscript/>{POLICY}<link rel="stylesheet"')
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
+
+    def test_a_policy_after_a_self_closing_template_and_its_end_tag_is_read(self):
+        errors = policy_moved(self, '<link rel="stylesheet"', f'<template/></template>{POLICY}<link rel="stylesheet"')
+        self.assertEqual(errors, [])
+
+    def test_a_self_closing_policy_meta_in_head_is_read(self):
+        text = fixture.files()["index.html"].replace(POLICY, POLICY[:-1] + "/>", 1)
+        self.assertEqual(fixture.report(self, check_csp, {"index.html": text}), [])
+
+    def test_a_policy_after_a_self_closing_body_is_ignored(self):
+        # The body opens at the slash and ends the head, so the policy after it is in the body.
+        errors = policy_moved(self, '<link rel="stylesheet"', f'<body/>{POLICY}<link rel="stylesheet"')
+        self.assertEqual(errors, MISPLACED + ["index.html: 0 policies, expected 1"])
 
 
 if __name__ == "__main__":

@@ -15,6 +15,11 @@ REQUIRED = {
     "content-security-policy": "frame-ancestors 'none'; base-uri 'self'; form-action 'none'",
 }
 DENIED = ("camera", "microphone", "geolocation", "payment", "usb")
+# Every header the site enforces: the required ones, Permissions-Policy (checked through DENIED)
+# and Cache-Control (checked for /_astro/*). A detach of any of them would remove a value the
+# checks have verified, so none may be detached. Strict-Transport-Security is refused outright
+# by the file and is not listed: a detach of it would only remove what the site does not set.
+ENFORCED = {*REQUIRED, "permissions-policy", "cache-control"}
 # Cache-Control directives that keep nothing, which a hashed asset must never carry.
 NOT_KEPT = ("no-store", "no-cache", "private")
 HEADER_NAME = re.compile(r"[A-Za-z0-9-]+")
@@ -41,12 +46,12 @@ def parse(text):
         elif current is None:
             errors.append(f"_headers:{number}: header before any path pattern")
         elif stripped.startswith("! "):
-            # A detach removes a header an earlier rule set on the host; one
-            # of the required headers must never be removed.
+            # A detach removes a header an earlier rule set on the host; a header
+            # the site enforces must never be removed.
             name = stripped[2:].strip()
             if not HEADER_NAME.fullmatch(name):
                 errors.append(f"_headers:{number}: not a 'Name: value' line")
-            elif name.lower() in REQUIRED:
+            elif name.lower() in ENFORCED:
                 errors.append(f"_headers:{number}: detaches {name}")
         else:
             name, separator, value = stripped.partition(":")

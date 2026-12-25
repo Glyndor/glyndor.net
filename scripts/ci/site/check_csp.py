@@ -198,16 +198,21 @@ def digests(text):
 
 
 def check_policy(page):
-    metas = [
-        (index, attrs.get("content", ""))
+    found = [
+        (index, attrs.get("content", ""), page.in_head[index])
         for index, (tag, attrs) in enumerate(page.tags)
         if tag == "meta" and attrs.get("http-equiv", "").lower() == "content-security-policy"
     ]
+    metas = [(index, content) for index, content, placed in found if placed]
+    # A browser applies a policy only from head, so a policy anywhere else is not the page's policy.
+    misplaced = []
+    if len(metas) != len(found):
+        misplaced.append(f"{page.name}: a content policy outside <head> is ignored by browsers")
     if len(metas) != 1:
-        return None, -1, [f"{page.name}: {len(metas)} policies, expected 1"]
+        return None, -1, misplaced + [f"{page.name}: {len(metas)} policies, expected 1"]
     index, content = metas[0]
     policy = directives(content)
-    errors = [f"{page.name}: policy allows {word}" for word in BANNED if word in content.lower()]
+    errors = misplaced + [f"{page.name}: policy allows {word}" for word in BANNED if word in content.lower()]
     if not content.isascii():
         errors.append(f"{page.name}: policy carries a character the browser refuses")
     if policy.get("default-src") != ["'self'"]:
@@ -222,6 +227,7 @@ def check_policy(page):
 
 def check_page(page):
     policy, position, errors = check_policy(page)
+    errors += [f"{page.name}: {tag} repeats the attribute {name}" for tag, name in page.repeated_attributes]
     # A base element moves where every relative reference of the page resolves;
     # this site uses none, so any base element is a finding.
     if any(tag == "base" for tag, _ in page.tags):
