@@ -98,11 +98,17 @@ const ogImage = new URL(og.src, Astro.site).href;
 		})}
 		/>	</head>
 	<body class="crt grain relative flex h-dvh flex-col overflow-hidden">
+		<!-- Skip link: hidden until focused, then fixed above the header so the flex column never shifts -->
+		<a
+			href="#content"
+			class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:cursor-pointer focus:border focus:border-border-strong focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:text-foreground focus:outline-2 focus:outline-offset-2 focus:outline-accent"
+			>{t.site.skipToContent}</a
+		>
 		<!-- Atmosphere: CRT glass, no boxes -->
 		<div aria-hidden="true" class="vignette pointer-events-none fixed inset-0 -z-10"></div>
 
 		<SiteHeader locale={locale} />
-		<main class="flex-1 overflow-x-hidden overflow-y-auto">
+		<main id="content" tabindex="-1" class="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
 			<slot />
 			<SiteFooterNav locale={locale} />
 		</main>

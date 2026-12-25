@@ -4,6 +4,7 @@ import type { Dictionary } from "..";
 export const es: Dictionary = {
 	site: {
 		name: "Glyndor",
+		skipToContent: "Saltar al contenido",
 		tagline: "Infraestructura segura y autoalojada que de verdad es tuya.",
 		description:
 			"Glyndor crea herramientas de código abierto y enfocadas en seguridad para autoalojamiento: un panel de hosting, un ejecutor de contenedores sin root y un servidor de correo headless.",
