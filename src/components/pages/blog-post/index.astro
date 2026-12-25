@@ -77,15 +77,7 @@ const blogPostingLd = {
 		<span class="ml-2 text-foreground">cat ./blog/{slug}.md</span>
 	</p>
 
-	{
-		entry.data.banner && (
-			<div class="rise anim-at-100 mt-4 overflow-hidden border border-border-strong">
-				<Image src={entry.data.banner} alt="" width={1200} height={630} class="h-auto w-full" />
-			</div>
-		)
-	}
-
-	<div class="rise anim-at-140 mt-4">
+	<div class="rise anim-at-100 mt-4 max-w-2xl">
 		<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
 			{t.blog.published} {dateFormatter.format(entry.data.date)}
 			{
@@ -125,7 +117,22 @@ const blogPostingLd = {
 		}
 	</div>
 
-	<div class="post-content rise anim-at-200 mt-8 max-w-3xl text-pretty">
+	{
+		entry.data.banner && (
+			<div class="rise anim-at-140 mt-4 max-w-2xl overflow-hidden border border-border-strong">
+				<Image
+					src={entry.data.banner}
+					alt=""
+					width={1200}
+					height={630}
+					priority
+					class="h-auto w-full"
+				/>
+			</div>
+		)
+	}
+
+	<div class="post-content rise anim-at-200 mt-8 max-w-2xl text-pretty">
 		<Content />
 	</div>
 </article>
