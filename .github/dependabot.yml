@@ -16,6 +16,17 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
+  # The deploy tool has its own lockfile: only the deploy installs it.
+  - package-ecosystem: "bun"
+    directory: "/deploy"
+    schedule:
+      interval: "daily"
+    labels:
+      - "type:deps"
+      - "type:ci"
+    open-pull-requests-limit: 5
+    target-branch: "develop"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
