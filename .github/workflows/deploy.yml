@@ -1,0 +1,288 @@
+name: deploy
+
+# Publishes the site to Cloudflare Workers static assets on a push to main.
+# The build and its checks run without any secret. Nothing is built or deployed
+# unless the repository variable SITE_DEPLOY is `on`; with it on, a missing account
+# id or deploy token fails the run instead of passing it. A first deploy is a
+# decision, not a side effect of merging. The deploy token is read only by the
+# steps of the deploy job that call the deploy tool.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  # A deploy that has started finishes: cancelling it could leave the site
+  # changed and unchecked.
+  cancel-in-progress: false
+
+jobs:
+  ready:
+    name: Deploy switched on
+    if: github.repository == 'Glyndor/glyndor.net'
+    runs-on: ubuntu-26.04
+    # Bound: reads two repository values and writes one output; seconds.
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      ready: ${{ steps.look.outputs.ready }}
+    steps:
+      - name: Look at the switch and the account id
+        id: look
+        env:
+          SWITCH: ${{ vars.SITE_DEPLOY }}
+          HAS_ACCOUNT: ${{ vars.GLYNDOR_CF_ACCOUNT_ID != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$SWITCH" != on ]; then
+            echo "::notice::Nothing was built or deployed: SITE_DEPLOY is not on."
+            echo "ready=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$HAS_ACCOUNT" != true ]; then
+            echo "::error::SITE_DEPLOY is on, but the account id (GLYNDOR_CF_ACCOUNT_ID) is missing; nothing was deployed."
+            exit 1
+          fi
+          echo "ready=true" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: Build and check
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: ubuntu-26.04
+    # Bound: install, lint, check, the unit tests, the build of 106 pages (seconds),
+    # the site checks, the marker and the upload; the timeout below is set for that
+    # work.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run lint
+      - name: Check
+        run: bun run check
+      - name: Unit tests
+        run: bun run test
+      - name: Build
+        run: bun run build
+      - name: The site checks check what they say
+        run: python3 -I -B -m unittest discover -s scripts/ci/site
+      - name: Check the built site
+        run: python3 -I -B scripts/ci/site/run.py dist
+      - name: Write the build marker
+        run: |
+          set -euo pipefail
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" >dist/build.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-26.04
+    # Bound: the install of the deploy tool takes seconds; the check of the deployed
+    # site ends within 230 seconds by its own deadline; the upload has not run on a
+    # runner yet, so it is measured on the first run; the rollback takes seconds.
+    # Twenty minutes holds all of them: a job cut off by its own timeout runs no
+    # rollback, and the issue job opens an issue for it.
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      attempted: ${{ steps.publish.outputs.attempted }}
+      made: ${{ steps.publish.outputs.made }}
+      verified: ${{ steps.verify.outcome }}
+      refused: ${{ steps.verify.outputs.refused }}
+      rolled-back: ${{ steps.rollback.outcome }}
+      no-previous: ${{ steps.nothing.outcome }}
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: dist
+      # This job holds a secret, so it installs only what deploy/bun.lock pins
+      # by integrity hash, and runs no install script of any package.
+      - name: Install the deploy tool
+        working-directory: deploy
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Note the version now in service
+        id: note
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.GLYNDOR_CF_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLYNDOR_CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The deploy token (GLYNDOR_CF_DEPLOY_TOKEN) is missing; nothing was deployed."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::The account id (GLYNDOR_CF_ACCOUNT_ID) is missing; nothing was deployed."
+            exit 1
+          fi
+          # The file holds wrangler's JSON; the step below reads it from the
+          # first brace, so a line of output before it does not lose the target.
+          if ./deploy/node_modules/.bin/wrangler deployments status --json --config wrangler.jsonc >"$RUNNER_TEMP/status.json"; then
+            echo "status=read" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning::No deployment could be read. This is expected only on the first deploy."
+          fi
+      - name: Read the version id now in service
+        id: previous
+        if: steps.note.outputs.status == 'read'
+        run: |
+          set -euo pipefail
+          version="$(python3 -I -B -c '
+          import json, re, sys
+          try:
+              with open(sys.argv[1], encoding="utf-8") as handle:
+                  text = handle.read()
+              deployment = json.JSONDecoder().raw_decode(text[text.index("{"):])[0]
+              stable = [v for v in deployment["versions"] if v.get("percentage") == 100]
+              version = stable[0]["version_id"] if stable else ""
+          except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+              version = ""
+          if not (isinstance(version, str) and re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", version, re.I)):
+              version = ""
+          print(version)
+          ' "$RUNNER_TEMP/status.json")"
+          if [ -n "$version" ]; then
+            echo "version=$version" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning::The version in service has no id this workflow understands; no rollback target was recorded."
+          fi
+      - name: The switch is still on
+        env:
+          SWITCH: ${{ vars.SITE_DEPLOY }}
+        run: |
+          set -euo pipefail
+          if [ "$SWITCH" != on ]; then
+            echo "::error::SITE_DEPLOY is no longer on; nothing was deployed."
+            exit 1
+          fi
+      - name: Deploy
+        id: publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.GLYNDOR_CF_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLYNDOR_CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Nothing was deployed: the deploy token is missing."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Nothing was deployed: the account id is missing."
+            exit 1
+          fi
+          echo "attempted=true" >>"$GITHUB_OUTPUT"
+          ./deploy/node_modules/.bin/wrangler deploy --config wrangler.jsonc
+          echo "made=true" >>"$GITHUB_OUTPUT"
+      # The check compares the served bytes with the built bytes, so a Cloudflare
+      # zone that rewrites HTML (email obfuscation, an injected script, HTML
+      # minification) makes it fail and roll back a good deploy. That is the safe
+      # direction, but the zone must not rewrite HTML: check that on the first run.
+      - name: The deployed site answers
+        id: verify
+        if: steps.publish.outputs.made == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          BUILT_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SITE_URL" ]; then
+            echo "refused=true" >>"$GITHUB_OUTPUT" # SITE_URL is not set
+            echo "::error::SITE_URL is not set, so the deployed site was not checked; the site was not rolled back."
+            exit 2
+          fi
+          status=0
+          python3 -I -B scripts/ci/site/check_deployed.py "$SITE_URL" dist "$BUILT_COMMIT" || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "refused=true" >>"$GITHUB_OUTPUT"
+            echo "::error::The check refused its arguments; read the line above for which one. The site was not rolled back."
+            exit 2
+          fi
+          exit "$status"
+      - name: Roll back
+        id: rollback
+        if: failure() && steps.publish.outputs.made == 'true' && steps.verify.outcome == 'failure' && steps.verify.outputs.refused != 'true' && steps.previous.outputs.version != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.GLYNDOR_CF_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLYNDOR_CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_BASE_URL: https://api.cloudflare.com/client/v4
+          PREVIOUS: ${{ steps.previous.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./deploy/node_modules/.bin/wrangler rollback "$PREVIOUS" --config wrangler.jsonc \
+            --message "The deployed site did not answer" --yes
+      - name: Say that there is nothing to roll back to
+        id: nothing
+        if: failure() && steps.publish.outputs.made == 'true' && steps.verify.outcome == 'failure' && steps.verify.outputs.refused != 'true' && steps.previous.outputs.version == ''
+        run: |
+          echo "::error::No version was recorded before this deploy, so there is nothing to roll back to: the new build stays in service and did not answer; a person must look."
+          exit 1
+
+  report:
+    name: Open an issue
+    needs: deploy
+    if: always() && (needs.deploy.result == 'cancelled' || (needs.deploy.outputs.attempted == 'true' && needs.deploy.result != 'success'))
+    runs-on: ubuntu-26.04
+    # Bound: one API call; seconds. Installs nothing and checks out nothing.
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MADE: ${{ needs.deploy.outputs.made }}
+          REFUSED: ${{ needs.deploy.outputs.refused }}
+          ROLLED_BACK: ${{ needs.deploy.outputs.rolled-back }}
+          NO_PREVIOUS: ${{ needs.deploy.outputs.no-previous }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$REFUSED" = true ]; then
+            reason="The check refused its arguments or SITE_URL is not set, so the deployed site was neither checked nor rolled back. Read the deploy log and fix the configuration."
+          elif [ "$ROLLED_BACK" = success ]; then
+            reason="The site was rolled back to the previous version."
+          elif [ "$NO_PREVIOUS" = failure ]; then
+            reason="No version was recorded before this deploy: it is a first deploy, or the version in service could not be read. Nothing was rolled back, the new build stays in service and did not answer; a person must look."
+          elif [ "$MADE" != true ]; then
+            reason="The deploy did not finish, so whether the new build is live must be checked."
+          elif [ -n "$ROLLED_BACK" ]; then
+            reason="Rollback: $ROLLED_BACK."
+          else
+            reason="The deploy did not finish cleanly and no rollback ran: whether the new build is live must be checked."
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "The deploy of ${GITHUB_SHA::7} did not finish cleanly" \
+            --body "The deploy of $GITHUB_SHA did not finish cleanly. $reason Run: $RUN_URL"

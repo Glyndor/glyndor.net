@@ -7,7 +7,15 @@
 	},
 	"files": {
 		"ignoreUnknown": true,
-		"includes": ["**", "!**/*.astro", "!**/*.svg", "!**/*.md", "!**/*.yml", "!**/*.yaml"]
+		"includes": [
+			"**",
+			"!**/*.astro",
+			"!**/*.svg",
+			"!**/*.md",
+			"!**/*.yml",
+			"!**/*.yaml",
+			"!tests/ci/lib/deploy-workflow.approved.json"
+		]
 	},
 	"css": {
 		"parser": {

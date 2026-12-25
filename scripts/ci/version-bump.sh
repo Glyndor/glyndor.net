@@ -33,9 +33,10 @@
 # with write access is caught by the next run: that run turns the auto-merge off and fails
 # with the reason. The merge can happen before that run if the required checks pass on the
 # pushed head; between two runs what stands is develop's ruleset (the required checks, squash
-# only, signed commits). Two open proposals of the job are both judged, the auto-merge is
-# turned off on each that does not qualify, and the run fails; a third one is refused without
-# judging, so the job's withdrawals are bounded.
+# only, signed commits). Several open proposals of the job are judged, up to MAX_OPEN of them;
+# the auto-merge is turned off on each that does not qualify, the reason is printed for each,
+# and the run fails naming every proposal that was not judged and every withdrawal that
+# failed. A withdrawal that fails does not stop the others.
 #
 # The branch of a proposal keeps the commit of every run that found something to propose, and
 # it is never rebased, so the compare counts them all: a proposal that stays open for 21 such
@@ -44,23 +45,26 @@
 #
 # A run ends green only when it proposed or updated the version file, when there was nothing
 # to do, or when the open proposal qualifies (watch). A proposal that does not qualify ends in
-# one error line that names the reason and what a person does.
+# one error line that names the reason and what a person does. A compare that cannot be read
+# counts as a proposal that does not qualify: its auto-merge is withdrawn after the fresh read,
+# the other proposals are still judged, and the run fails.
 #
 # Time budget: every call is capped at API_TIMEOUT seconds, and timeout sends KILL 5 s
 # after TERM, so one call takes at most API_TIMEOUT + 5 seconds (15 with the workflow's
 # API_TIMEOUT=10). The calls run one after the other. sync makes one per repository (N,
-# refused above MAX_REPOS). propose makes at most 10 calls: a new proposal makes 10 (the base
-# ref, the base copy, the bot id, the open-proposal list, the ref, the commit, the pull
-# request, the label, the compare and the auto-merge); an update makes 9; a refusal that
-# withdraws the auto-merge makes 7 to 9; a run with nothing to propose makes 5 (the base ref,
-# the base copy, the bot id, the list and the compare), 7 when it withdraws; two open
-# proposals make at most 10 (4, two compares, two withdrawals). watch makes 2 with no open
-# proposal, 3 when the proposal qualifies, 5 when it withdraws, and at most 8 with two. A
-# withdrawal that fails costs one re-read more (the re-read of the auto-merge state), which
-# is inside the 10 of every path above; the 10 is the maximum over all paths. The job has 10
-# minutes; 150 s of them are kept for the checkout, the token and
-# the two scripts, so the calls may take 450 s: (N + 10) * 15 <= 450, that is N <= MAX_REPOS
-# = 20. The 6 repositories today take 240 s.
+# refused above MAX_REPOS). Every withdrawal reads the auto-merge state again right before it
+# (one call), and a withdrawal that fails reads it once more (one call).
+# propose makes at most 16 calls, on the path with MAX_OPEN unfit proposals whose withdrawals
+# all fail: the base ref, the base copy, the bot id, the open-proposal list, then for each of
+# the MAX_OPEN proposals judged the compare, the fresh state, the withdrawal and its re-read
+# (4 + 3 * 4). The other paths: a new proposal 12 at most (base ref, base copy, bot id, list,
+# ref, commit, pull request, label, compare, fresh state, withdrawal, re-read); an update
+# with its commit 11; a refusal before the commit 9; an already-proposed pull request 9 (8
+# when its enable is refused and read again); nothing to propose 8 at most. watch makes 2
+# with no open proposal, 3 when the proposal qualifies, 6 for one withdrawn, and 14 at most
+# for MAX_OPEN unfit ones. The job has 10 minutes; 150 s of them are kept for the checkout,
+# the token and the two scripts, so the calls may take 450 s: (N + 16) * 15 <= 450, that is
+# N <= MAX_REPOS = 14. The 6 repositories today take (6 + 16) * 15 = 330 s at the worst.
 set -euo pipefail
 
 # The job's constants: the workflow passes FILE, REPO and the run's numbers; the script
@@ -73,9 +77,9 @@ JOB_BOT="glyndor-net-bot[bot]"
 # signs for an authenticated request, the app's own commits included.
 WEB_FLOW_ID=19864447
 JOB_BRANCH_RE='^chore/version-bump-[0-9]+-[0-9]+$'
-MAX_REPOS=20
+MAX_REPOS=14
 MAX_COMPARE=20
-MAX_OPEN=2
+MAX_OPEN=3
 
 FILE="${FILE:-src/data/versions.json}"
 TAG_RE='^[0-9A-Za-z][0-9A-Za-z.+_@-]{0,63}$'
@@ -87,6 +91,7 @@ BOT_ID=""
 COMMIT_OID=""
 CMP_COUNT=0
 CMP_OWN=0
+CMP_READ=0
 CMP_FILES=""
 JUDGE=""
 MINE=()
@@ -137,11 +142,18 @@ sync() {
 	total=${#repos[@]}
 	[ "$total" -le "$MAX_REPOS" ] || fail "the version file lists more repositories than this job may read"
 	for repo in "${repos[@]}"; do
-		tag="$(api "repos/$repo/releases/latest" --jq '.tag_name // empty' 2>/dev/null)" || tag=""
+		tag=""
+		if ! tag="$(api "repos/$repo/releases/latest" --jq '.tag_name // empty' 2>"$work/rel.err")"; then
+			tag=""
+			# A project with no published release answers 404: that is normal, not a failed read.
+			if grep -qF 'HTTP 404' "$work/rel.err"; then
+				printf '%s: has no published release; its version stays as it is\n' "$repo"
+				continue
+			fi
+		fi
 		if [ -z "$tag" ]; then
 			unread=$((unread + 1))
 			warn "$repo: no latest release could be read"
-			printf '::error::%s: no latest release could be read; its version stays as it is\n' "$repo"
 			continue
 		fi
 		if ! [[ "$tag" =~ $TAG_RE ]]; then
@@ -226,11 +238,15 @@ list_mine() {
 # CMP_OWN (1 when every commit is the job's own) and CMP_FILES (one file per line)
 compare_branch() {
 	local out="" kind="" a="" b="" c="" d="" re='^[0-9]+$'
+	CMP_READ=0
 	CMP_COUNT=0
-	CMP_OWN=1
+	CMP_OWN=0
 	CMP_FILES=""
-	out="$(api "repos/$REPO/compare/$BASE...$1" --jq '(["T", (.total_commits | tostring)] | @tsv), (.commits[] | ["C", (.author.id // "-" | tostring), (.committer.id // "-" | tostring), (.commit.verification.verified | tostring), (.commit.verification.reason // "-")] | @tsv), (.files[] | ["F", .filename] | @tsv)')" ||
-		fail "reading the commits of $1 failed"
+	if ! out="$(api "repos/$REPO/compare/$BASE...$1" --jq '(["T", (.total_commits | tostring)] | @tsv), (.commits[] | ["C", (.author.id // "-" | tostring), (.committer.id // "-" | tostring), (.commit.verification.verified | tostring), (.commit.verification.reason // "-")] | @tsv), (.files[] | ["F", .filename] | @tsv)')"; then
+		printf '::error::reading the commits of %s failed\n' "$1"
+		return 1
+	fi
+	CMP_OWN=1
 	while IFS=$'\t' read -r kind a b c d; do
 		case "$kind" in
 		T) CMP_COUNT="$a" ;;
@@ -248,14 +264,23 @@ compare_branch() {
 			;;
 		esac
 	done <<<"$out"
-	[[ "$CMP_COUNT" =~ $re ]] || fail "reading the commits of $1 failed"
+	if ! [[ "$CMP_COUNT" =~ $re ]]; then
+		CMP_COUNT=0
+		CMP_OWN=0
+		CMP_FILES=""
+		printf '::error::reading the commits of %s failed\n' "$1"
+		return 1
+	fi
 	[ "$CMP_COUNT" -ge 1 ] || CMP_OWN=0
+	CMP_READ=1
 }
 
 # judge: JUDGE is the reason the compared proposal does not qualify, empty when it does
 judge() {
 	JUDGE=""
-	if [ "$CMP_COUNT" -gt "$MAX_COMPARE" ]; then
+	if [ "$CMP_READ" != 1 ]; then
+		JUDGE="holds commits that could not be read; close the proposal (the next run opens a fresh one)"
+	elif [ "$CMP_COUNT" -gt "$MAX_COMPARE" ]; then
 		JUDGE="holds more than $MAX_COMPARE commits; close the proposal (the next run opens a fresh one)"
 	elif [ "$CMP_OWN" != 1 ]; then
 		JUDGE="holds a commit this job did not make; remove that commit or close the proposal (the next run opens a fresh one)"
@@ -313,16 +338,32 @@ disable_auto() {
 		printf '#%s: its auto-merge is already off\n' "$1"
 		return 0
 	fi
-	fail "#$1 does not qualify and turning its auto-merge off failed: auto-merge may still be on; turn it off by hand"
+	printf '::error::#%s does not qualify and turning its auto-merge off failed: auto-merge may still be on; turn it off by hand\n' "$1"
+	return 1
 }
 
 # leave NUMBER NODE_ID WAS_ON MESSAGE: the proposal does not qualify. Its auto-merge is turned
 # off first when it was on before this run; then the run fails with the reason.
 leave() {
 	if [ "$3" = true ]; then
-		disable_auto "$1" "$2"
+		disable_auto "$1" "$2" || exit 1
 	fi
 	fail "#$1 $4"
+}
+
+# leave_fresh NUMBER NODE_ID LISTED_ON MESSAGE: like leave, but the state of the auto-merge is
+# read again right before the withdrawal (LISTED_ON is not used: the listing can be minutes old).
+# An unreadable state
+# counts as on.
+leave_fresh() {
+	local now=""
+	now="$(auto_state "$1")"
+	case "$now" in
+	true) ;;
+	false) ;;
+	*) now=true ;;
+	esac
+	leave "$1" "$2" "$now" "$4"
 }
 
 # auto_merge NUMBER NODE_ID BRANCH HEAD LISTED_HEAD WAS_ON: enables auto-merge for HEAD when
@@ -330,10 +371,10 @@ leave() {
 # run, so a head already enabled is left alone
 auto_merge() {
 	local n="$1" nid="$2" branch="$3" head="$4" listed="$5" was_on="$6"
-	compare_branch "$branch"
+	compare_branch "$branch" || true
 	judge
 	if [ -n "$JUDGE" ]; then
-		leave "$n" "$nid" "$was_on" "$JUDGE"
+		leave_fresh "$n" "$nid" "$was_on" "$JUDGE"
 	fi
 	if [ "$was_on" = true ] && [ "$head" = "$listed" ]; then
 		return 0
@@ -366,25 +407,37 @@ auto_merge() {
 
 # refuse_many: more than one proposal of the job is open. Each of the first MAX_OPEN is judged;
 # each that does not qualify has its auto-merge turned off when it is on. Then the run fails
-# and names them all. More than MAX_OPEN is refused without judging, which keeps the calls
+# and names them all. Past MAX_OPEN the others are named as not judged, which keeps the calls
 # inside the time budget.
 refuse_many() {
-	local rec num ref hsha nid auto names=""
+	local rec num ref hsha nid auto names="" skipped="" problems="" unread="" i=0 now=""
 	for rec in "${MINE[@]}"; do
 		IFS='|' read -r num _ <<<"$rec"
 		names+="${names:+, }#$num"
 	done
-	if [ "${#MINE[@]}" -le "$MAX_OPEN" ]; then
-		for rec in "${MINE[@]}"; do
-			IFS='|' read -r num ref hsha nid auto <<<"$rec"
-			compare_branch "$ref"
-			judge
-			if [ -n "$JUDGE" ] && [ "$auto" = true ]; then
-				disable_auto "$num" "$nid"
-			fi
-		done
-	fi
-	fail "more than one proposal is open ($names); close all but one, or all: the next run opens a fresh one"
+	for rec in "${MINE[@]}"; do
+		IFS='|' read -r num ref hsha nid auto <<<"$rec"
+		if [ "$i" -ge "$MAX_OPEN" ]; then
+			skipped+="${skipped:+, }#$num"
+			i=$((i + 1))
+			continue
+		fi
+		i=$((i + 1))
+		compare_branch "$ref" || true
+		judge
+		if [ "$CMP_READ" != 1 ]; then
+			unread+="${unread:+, }#$num"
+		fi
+		if [ -z "$JUDGE" ]; then
+			continue
+		fi
+		printf '#%s does not qualify: %s\n' "$num" "$JUDGE"
+		now="$(auto_state "$num")"
+		if [ "$now" != false ]; then
+			disable_auto "$num" "$nid" || problems+="${problems:+, }#$num"
+		fi
+	done
+	fail "more than one proposal is open ($names); close all but one, or all: the next run opens a fresh one${skipped:+; not judged: $skipped}${unread:+; its commits could not be read: $unread}${problems:+; the auto-merge of $problems could not be turned off}"
 }
 
 # review_open: the job's open proposal, judged. With none, nothing. With one, the proposal is
@@ -397,10 +450,10 @@ review_open() {
 	if [ "${#MINE[@]}" -eq 1 ]; then
 		local num="" ref="" hsha="" nid="" auto=""
 		IFS='|' read -r num ref hsha nid auto <<<"${MINE[0]}"
-		compare_branch "$ref"
+		compare_branch "$ref" || true
 		judge
 		if [ -n "$JUDGE" ]; then
-			leave "$num" "$nid" "$auto" "$JUDGE"
+			leave_fresh "$num" "$nid" "$auto" "$JUDGE"
 		fi
 	fi
 }
@@ -432,10 +485,10 @@ update_proposal() {
 		printf 'already proposed in #%s\n' "$n"
 		exit 0
 	fi
-	compare_branch "$ref"
+	compare_branch "$ref" || true
 	judge
 	if [ -n "$JUDGE" ]; then
-		leave "$n" "$nid" "$auto" "$JUDGE"
+		leave_fresh "$n" "$nid" "$auto" "$JUDGE"
 	fi
 	commit "$hsha" "$ref"
 	auto_merge "$n" "$nid" "$ref" "$COMMIT_OID" "$hsha" "$auto"
