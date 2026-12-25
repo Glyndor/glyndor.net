@@ -22,6 +22,7 @@ interface ProjectData {
 	version?: string;
 	url?: string;
 	scope?: string;
+	requirements?: string;
 	componentOf?: { name: string; slug: string };
 	components?: readonly {
 		name: string;
@@ -130,7 +131,16 @@ const softwareApplicationLd = {
 	</p>
 
 	<!-- install -->
-	{install.length > 0 && <InstallSection install={install} prompt={prompt} />}
+	{
+		install.length > 0 && (
+			<InstallSection
+				install={install}
+				prompt={prompt}
+				locale={locale}
+				requirements={data.requirements}
+			/>
+		)
+	}
 
 	<!-- features / benchmarks -->
 	<DocsSection data={data} prompt={prompt} t={t} charts={charts} />

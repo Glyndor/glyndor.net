@@ -4,10 +4,10 @@ import Check from "@/components/icons/check/index.astro";
 import Copy from "@/components/icons/copy/index.astro";
 import Linux from "@/components/icons/linux/index.astro";
 import Windows from "@/components/icons/windows/index.astro";
-import type { InstallMethod } from "@/data/install";
+import type { ResolvedInstallMethod } from "@/data/install";
 
 interface Props {
-	methods: InstallMethod[];
+	methods: ResolvedInstallMethod[];
 }
 
 const { methods } = Astro.props;
@@ -85,6 +85,11 @@ const single = methods.length === 1;
 								<Check class="icon-check hidden size-3.5 text-signal-green" />
 							</button>
 						</div>
+						{method.note && (
+							<p class="border-t border-border-strong px-3 py-2 text-xs text-muted-foreground">
+								{method.note}
+							</p>
+						)}
 					</div>
 				);
 			})

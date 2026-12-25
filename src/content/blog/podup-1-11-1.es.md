@@ -2,7 +2,7 @@
 urlSlug: podup-1-11-1
 locale: es
 title: "podup 1.11.1"
-description: "Un solo poller de healthcheck ahora cubre a todos los dependientes de un contenedor, el tar del build-context se transmite en vez de bufferearse, y los releases traen un SBOM por target."
+description: "Un solo poller de healthcheck cubre a los dependientes de un contenedor, el tar del build-context se transmite y los releases traen un SBOM por target."
 date: 2026-07-19
 project: podup
 banner: ../../assets/og/blog/podup-1-11-1.es.png

@@ -17,7 +17,7 @@ Salió podup 3.5.0. Las tablas de `ps`, `images` y `events` cambiaron de forma �
 - `images` ganó **SIZE** y **CREATED**.
 - `events` ganó **TIME**. En 3.4.x no se imprimía ningún timestamp.
 
-`--format json` es un superset en los tres casos. Las claves existentes mantienen su nombre y su significado; las nuevas llevan valores crudos de wire — un string RFC 3339, un entero Unix, un tamaño en bytes — en vez de texto ya renderizado. Si parseás el JSON, nada tuyo se rompe, y esa es la interfaz a la que conviene moverse.
+`--format json` es un superset en los tres casos. Las claves existentes mantienen su nombre y su significado; las nuevas llevan valores crudos de wire — un string RFC 3339, un entero Unix, un tamaño en bytes — en vez de texto ya renderizado. Si parseas el JSON, nada tuyo se rompe, y esa es la interfaz a la que conviene moverse.
 
 Esto es un MINOR y no un MAJOR porque la API de la librería no cambió. La misma decisión se tomó para 3.4.0.
 
@@ -39,7 +39,7 @@ Esto es un MINOR y no un MAJOR porque la API de la librería no cambió. La mism
 
 ## Limitación conocida
 
-`events` imprime su columna TIME en UTC y no lo aclara, mientras que `podman events` imprime hora local con offset. Si estás correlacionando eventos de podup contra `podman events` o `journalctl`, tené en cuenta la diferencia. Seguimiento en #1309; el arreglo llega en una release posterior.
+`events` imprime su columna TIME en UTC y no lo aclara, mientras que `podman events` imprime hora local con offset. Si estás correlacionando eventos de podup contra `podman events` o `journalctl`, ten en cuenta la diferencia. Seguimiento en #1309; el arreglo llega en una release posterior.
 
 Changelog completo: [v3.4.1...v3.5.0](https://github.com/Glyndor/podup/compare/v3.4.1...v3.5.0).
 
