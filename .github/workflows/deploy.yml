@@ -83,10 +83,12 @@ jobs:
         run: |
           set -euo pipefail
           printf '{"commit":"%s"}\n' "$GITHUB_SHA" >dist/build.json
+      # dist/.well-known is a hidden folder, and the step leaves those out unless asked.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
           path: dist
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
