@@ -44,7 +44,7 @@ export const en = {
 			title: "Infrastructure you own,",
 			titleAccent: "secure by default.",
 			subtitle:
-				"Glyndor is a family of open-source tools for self-hosters and companies who want control without giving up security. Hardened, lightweight, and built to ASVS Level 3.",
+				"Glyndor is a family of open-source tools for self-hosters and companies who want control without giving up security. Hardened, lightweight, and designed with OWASP ASVS as a reference.",
 			primaryCta: "Explore the projects",
 			secondaryCta: "View on GitHub",
 		},
@@ -56,7 +56,7 @@ export const en = {
 			identities: [
 				"Open-source, security-first infrastructure — yours to own.",
 				"Self-hosted. Hardened by default.",
-				"Built to ASVS Level 3, not just claimed.",
+				"Designed with OWASP ASVS as a reference.",
 			],
 			hint: "select a project to inspect",
 		},
@@ -116,11 +116,11 @@ export const en = {
 			metaDescription:
 				"Self-hosted hosting panel that manages firewalls, ports, SSH, containers and WireGuard tunnels from one place.",
 			summary:
-				"helmly manages firewalls, ports, SSH, containers and WireGuard tunnels from one place — a cPanel/Plesk/Coolify alternative you host yourself. Built on lightweight Rust + Next.js, secure by default and built to ASVS Level 3. Runs single-server, or controls a fleet of agents over WireGuard and mTLS.",
+				"helmly manages firewalls, ports, SSH, containers and WireGuard tunnels from one place — a cPanel/Plesk/Coolify alternative you host yourself. Built on lightweight Rust + Next.js, secure by default and designed with OWASP ASVS as a reference. Runs single-server, or controls a fleet of agents over WireGuard and mTLS.",
 			features: [
 				"Firewall, ports and SSH management",
 				"Containers and WireGuard tunnels",
-				"Secure by default, ASVS Level 3",
+				"Secure by default, with OWASP ASVS as a reference",
 				"Single-server or fleet of agents",
 			],
 			status: "inDevelopment" as StatusKey,
