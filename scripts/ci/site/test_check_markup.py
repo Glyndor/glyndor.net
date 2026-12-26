@@ -259,6 +259,10 @@ class Markup(unittest.TestCase):
             ["index.html: attribute value with a < in the source is not allowed; write &lt;"],
         )
 
+    def test_a_charset_other_than_utf8_fails(self):
+        errors = replaced(self, "</head>", '<meta charset="windows-1252"></head>')
+        self.assertEqual(errors, ['index.html: meta charset "windows-1252" is not UTF-8'])
+
 
 if __name__ == "__main__":
     unittest.main()

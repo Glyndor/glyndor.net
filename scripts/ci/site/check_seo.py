@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
+import pages
 from pages import SITE, internal_path, resolve
 
 LANGUAGES = {"en", "es", "x-default"}
@@ -162,11 +163,9 @@ def check_sitemap(dist):
     if not files:
         return ["sitemap: no sitemap was built"]
     for file in files:
-        data = file.read_bytes()
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
-            errors.append(f"{file.name}: not valid UTF-8")
+        text, problem = pages.read_text(Path(dist), file)
+        if problem:
+            errors.append(f"{file.name}: {problem}")
             continue
         # The text is judged before any parser sees it, so that no entity is expanded and no instruction is run.
         markup = _markup_findings(file.name, text)
@@ -174,7 +173,7 @@ def check_sitemap(dist):
             errors += markup
             continue
         try:
-            root = ET.fromstring(data)
+            root = ET.fromstring(text.encode("utf-8"))
         except ET.ParseError:
             errors.append(f"{file.name}: is not well-formed XML")
             continue
@@ -202,7 +201,9 @@ def _markup_findings(name, text):
         errors.append(f"{name}: a CDATA section is not allowed")
     if re.search(r"<!(?!--|\[|doctype|entity)", text, re.I):
         errors.append(f"{name}: a declaration is not allowed")
-    if text.count("<?") != (1 if text.startswith(DECLARATION) else 0):
+    if text.startswith("<?xml") and not text.startswith(DECLARATION):
+        errors.append(f"{name}: the XML declaration is not the one of the site")
+    elif text.count("<?") != (1 if text.startswith(DECLARATION) else 0):
         errors.append(f"{name}: a processing instruction other than the XML declaration is not allowed")
     if any(not PREDEFINED_ENTITY.match(text, match.start()) for match in re.finditer("&", text)):
         errors.append(f"{name}: an entity reference other than the five of XML is not allowed")

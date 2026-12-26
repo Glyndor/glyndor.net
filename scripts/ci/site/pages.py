@@ -1,6 +1,7 @@
 """Read a built site the way the static host serves it."""
 
 import os
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -251,16 +252,34 @@ class Loaded(list):
         self.unreadable = list(unreadable)
 
 
+# The characters a browser and the reader could read differently: control characters other than tab, newline and
+# carriage return, the byte order marks, and the two noncharacters. Every text file of the site is read through
+# read_text, so a check and the browser see the same characters.
+REFUSED_CHARACTERS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff\ufffe\uffff]")
+BYTE_ORDER_MARKS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
+
+
 def read_text(root, path):
     """The text of a built file, or the reason it cannot be read as one."""
     if not _inside(root, path):
         return None, "a link that leaves the built folder"
     try:
-        return path.read_text(encoding="utf-8"), None
-    except UnicodeDecodeError:
-        return None, "not valid UTF-8"
+        data = path.read_bytes()
     except OSError:
         return None, "could not be read"
+    if any(data.startswith(mark) for mark in BYTE_ORDER_MARKS):
+        return None, "starts with a byte order mark, which is not allowed"
+    if b"\x00" in data:
+        return None, "holds a NUL byte, which is not allowed"
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "not valid UTF-8"
+    found = list(dict.fromkeys(f"U+{ord(char):04X}" for char in REFUSED_CHARACTERS.findall(text)))
+    if found:
+        return None, f"holds {', '.join(found)}, which is not allowed"
+    return text, None
+
 
 
 def load(dist):

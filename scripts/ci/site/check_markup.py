@@ -160,6 +160,8 @@ def _value_findings(tag, attrs):
     if tag == "link":
         messages.extend(_relations(attrs, "link", LINK_RELS))
     if tag == "meta":
+        if "charset" in attrs and attrs["charset"].lower() != "utf-8":
+            messages.append(f'meta charset "{attrs["charset"]}" is not UTF-8')
         for name, allowed in (("name", META_NAMES), ("property", META_PROPERTIES), ("http-equiv", HTTP_EQUIV)):
             if name in attrs and attrs[name] not in allowed:
                 messages.append(f'meta {name} "{attrs[name]}" is not in the list of the site')

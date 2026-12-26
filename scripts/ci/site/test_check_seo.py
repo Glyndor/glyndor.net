@@ -278,6 +278,45 @@ class Seo(unittest.TestCase):
 
     def test_a_comment_in_the_sitemap_is_refused(self):
         self.assertEqual(self.sitemap_with(inject="<!-- x -->"), ["sitemap-0.xml: a comment is not allowed"])
+    def sitemap_bytes(self, data):
+        dist = fixture.build(self, {"sitemap-0.xml": data})
+        return check_seo.check_sitemap(dist)
+
+    def test_a_utf16_sitemap_without_a_byte_order_mark_is_refused(self):
+        text = (
+            '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            '<?xml-stylesheet href="https://evil.example/x.xsl"?></urlset>'
+        )
+        for encoding in ("utf-16-le", "utf-16-be"):
+            with self.subTest(encoding):
+                self.assertEqual(
+                    self.sitemap_bytes(text.encode(encoding)),
+                    ["sitemap-0.xml: holds a NUL byte, which is not allowed"],
+                )
+
+    def test_a_utf16_sitemap_with_a_byte_order_mark_is_refused(self):
+        text = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+        self.assertEqual(
+            self.sitemap_bytes(text.encode("utf-16")),
+            ["sitemap-0.xml: starts with a byte order mark, which is not allowed"],
+        )
+
+    def test_a_nul_in_the_middle_of_a_sitemap_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(inject="<url><loc>https://glyndor.net/\x00es</loc></url>"),
+            ["sitemap-0.xml: holds a NUL byte, which is not allowed"],
+        )
+
+    def test_another_xml_declaration_is_refused(self):
+        text = (
+            '<?xml version="1.0" encoding="ISO-8859-1"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+        )
+        self.assertEqual(
+            self.sitemap_bytes(text.encode("utf-8")),
+            ["sitemap-0.xml: the XML declaration is not the one of the site"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

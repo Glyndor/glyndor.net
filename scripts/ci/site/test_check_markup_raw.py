@@ -2,6 +2,7 @@ import unittest
 
 import check_markup
 import fixture
+import pages
 
 
 def with_body(test, body):
@@ -80,8 +81,8 @@ class Raw(unittest.TestCase):
         )
 
     def test_a_nul_byte_is_refused(self):
-        errors = with_body(self, "a\x00b")
-        self.assertEqual(errors, ["index.html: control character U+0000 is not allowed"])
+        dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", "a\x00b")})
+        self.assertEqual(pages.load(dist).unreadable, ["index.html: holds a NUL byte, which is not allowed"])
 
     def test_a_script_end_tag_with_a_slash_is_refused(self):
         errors = with_body(self, "<script>x()</script/x>")
@@ -131,14 +132,8 @@ class Raw(unittest.TestCase):
         self.assertEqual(errors, ["index.html: title that is not closed is not allowed"])
 
     def test_control_characters_are_each_named(self):
-        errors = with_body(self, "a\x0bb\x7fc")
-        self.assertEqual(
-            errors,
-            [
-                "index.html: control character U+000B is not allowed",
-                "index.html: control character U+007F is not allowed",
-            ],
-        )
+        dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", "a\x0bb\x7fc")})
+        self.assertEqual(pages.load(dist).unreadable, ["index.html: holds U+000B, U+007F, which is not allowed"])
 
     def test_a_single_quote_in_an_unquoted_value_is_refused(self):
         errors = with_body(self, "<p title=don't>x</p>")

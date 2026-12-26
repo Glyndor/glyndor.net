@@ -82,7 +82,7 @@ CASES = {
     "a name with %2e": ({"a%2eb.html": PAGE}, [f"a%2eb.html: {OUTSIDE}"]),
     "a page that starts with a byte order mark": (
         {"index.html": b"\xef\xbb\xbf" + PAGE.encode("utf-8")},
-        ["index.html: starts with a byte order mark, which is not allowed"],
+        ["index.html: " + NOTHING],
     ),
     "a file named like a worker": (
         {"_worker.js": "x", "_routes.json": "{}", ".assetsignore": "x"},

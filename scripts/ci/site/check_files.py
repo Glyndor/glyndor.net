@@ -32,7 +32,6 @@ SCRIPTS = (".js", ".mjs", ".cjs", ".wasm", ".jsx", ".ts")
 PAGE_SEGMENT = re.compile(r"[a-z0-9][a-z0-9-]*")
 ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9_-]{8,}\.(?:css|woff2|webp|png|jpg|jpeg|avif)")
 CHARACTERS = re.compile(r"[A-Za-z0-9._/-]+")
-BOM = b"\xef\xbb\xbf"
 
 
 def check(dist, built, public):
@@ -66,8 +65,6 @@ def check(dist, built, public):
                 errors.append(f"{rel}: is an empty folder")
             continue
         data = path.read_bytes()
-        if rel.endswith(".html") and data.startswith(BOM):
-            errors.append(f"{rel}: starts with a byte order mark, which is not allowed")
         accounts = [
             rel in PUBLIC_FILES and rel in sources and sources[rel].read_bytes() == data and _pinned(rel, data),
             rel.endswith(".html") and rel in pages and all(PAGE_SEGMENT.fullmatch(s) for s in rel[:-5].split("/")),
