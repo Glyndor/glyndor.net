@@ -55,6 +55,10 @@ class Run(unittest.TestCase):
                 os.chdir(previous)
         self.assertEqual(result, (1, ["dist: no built pages", "site checks: 1 problem(s)"]))
 
+    def test_an_iframe_in_the_body_is_refused_by_the_run(self):
+        dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", "<iframe></iframe>")})
+        self.assertIn("index.html: element <iframe> is not in the list of the site", run.run(dist))
+
     def test_a_malformed_headers_line_is_reported_once(self):
         dist = fixture.build(self, {"_headers": HEADERS + "  Cache-Control\n"})
         self.assertEqual(
