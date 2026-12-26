@@ -4,6 +4,7 @@ import os
 import tempfile
 import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import check_headers
@@ -25,13 +26,20 @@ def capture(arguments):
 
 
 class Run(unittest.TestCase):
+    def setUp(self):
+        # The lists of the site are the real ones; these tests build the fixture site, whose lists are its own.
+        for name, value in (("PAGES", fixture.SITE_PAGES), ("DIGESTS", fixture.SCRIPTS)):
+            patcher = mock.patch.object(run, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_a_good_site_exits_zero(self):
         dist = fixture.build(self, {"_headers": HEADERS})
         self.assertEqual(run.run(dist), [])
         self.assertEqual(run.main([str(dist)]), 0)
 
     def test_a_broken_site_exits_one(self):
-        self.assertEqual(run.main([str(fixture.build(self))]), 1)
+        self.assertEqual(run.main([str(fixture.build(self, {"_headers": None}))]), 1)
 
     def test_an_empty_directory_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -55,11 +63,28 @@ class Run(unittest.TestCase):
                 os.chdir(previous)
         self.assertEqual(result, (1, ["dist: no built pages", "site checks: 1 problem(s)"]))
 
+    def test_an_iframe_in_the_body_is_refused_by_the_run(self):
+        dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", "<iframe></iframe>")})
+        self.assertIn("index.html: element <iframe> is not in the list of the site", run.run(dist))
+
+    def test_an_upper_case_img_from_another_host_is_refused_by_the_run_today(self):
+        body = '<p title="<!--"><IMG SRC="https://evil.example/x.png"></p><!-- -->'
+        dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", body)})
+        self.assertIn("index.html: https://evil.example/x.png is not served by this site", run.run(dist))
+
     def test_a_malformed_headers_line_is_reported_once(self):
         dist = fixture.build(self, {"_headers": HEADERS + "  Cache-Control\n"})
         self.assertEqual(
             capture([str(dist)]),
-            (1, [f"_headers:{LINE}: not a 'Name: value' line", "site checks: 1 problem(s)"]),
+            (
+                1,
+                [
+                    "_headers: nothing accounts for this file",
+                    "_headers: is a file of public/ and differs from it",
+                    f"_headers:{LINE}: not a 'Name: value' line",
+                    "site checks: 3 problem(s)",
+                ],
+            ),
         )
 
     def test_an_empty_directory_says_no_built_pages(self):
@@ -119,17 +144,28 @@ class Run(unittest.TestCase):
         broken.check = check
         self.addCleanup(setattr, run, "CHECKS", run.CHECKS)
         run.CHECKS = (broken, check_headers)
-        dist = fixture.build(self)
+        dist = fixture.build(self, {"_headers": None})
         self.assertEqual(
             capture([str(dist)]),
             (
                 1,
                 [
+                    "_headers: is a file of public/ and is missing from the build",
                     "broken_check: could not run: ValueError",
                     "_headers: missing",
-                    "site checks: 2 problem(s)",
+                    "site checks: 3 problem(s)",
                 ],
             ),
+        )
+
+    def test_a_worker_file_next_to_the_repository_headers_fails(self):
+        dist = fixture.build(self, {"_headers": HEADERS, "_worker.js": "x"})
+        self.assertEqual(run.run(dist), ["_worker.js: is not a name the deploy accepts"])
+
+    def test_a_hostile_redirect_next_to_the_repository_headers_fails(self):
+        dist = fixture.build(self, {"_headers": HEADERS, "_redirects": "/blog https://evil.example/ 301\n"})
+        self.assertIn(
+            "_redirects:1: not in the list of the site; add it to RULES in check_redirects.py", run.run(dist)
         )
 
 

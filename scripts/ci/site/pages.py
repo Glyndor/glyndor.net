@@ -1,6 +1,7 @@
 """Read a built site the way the static host serves it."""
 
 import os
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -20,6 +21,18 @@ HTML_SPACE = " \t\n\f\r"
 # browser ends the script is unknown, so head is over.
 ESCAPE_START = "<!--"
 SCRIPT_START = "<script"
+# The start tags that a browser reads as HTML inside an svg, which ends the svg context they sit in (HTML standard,
+# foreign content). A font tag does so only with a presentation attribute, which breaks_out checks.
+BREAKOUT_TAGS = (
+    "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3",
+    "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s",
+    "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var",
+)
+
+
+def breaks_out(tag, attrs):
+    """Whether a start tag ends the svg context around it, as a browser reads it in foreign content."""
+    return tag in BREAKOUT_TAGS or (tag == "font" and any(name in attrs for name in ("color", "face", "size")))
 
 
 class _Tags(HTMLParser):
@@ -31,6 +44,8 @@ class _Tags(HTMLParser):
         # One flag per tag: True where a browser reads a content policy from it, which is in head
         # and outside any template, noscript or title.
         self.in_head = []
+        # One flag per tag: True where the tag sits inside an <svg>, where a script reads href as its file.
+        self.svg_flags = []
         self.repeated = []
         self._open = None
         # Head is "before" the first head element, "open", or "over". Once over it never reopens:
@@ -38,6 +53,9 @@ class _Tags(HTMLParser):
         self._head = "before"
         self._template = 0
         self._noscript = 0
+        self._svg = 0
+        # The svg depth at each open template, so that closing a template ends an svg opened inside it.
+        self._template_svg = []
         self._title = False
         # Where the script text stands on the ESCAPE_START then SCRIPT_START search: 0 before the
         # comment start, 1 after it, 2 once both were seen. _tail keeps the last characters of the text.
@@ -67,6 +85,9 @@ class _Tags(HTMLParser):
                 self.repeated.append((tag, name))
             values.setdefault(name, value or "")
         self.tags.append((tag, values))
+        if self._svg and not self._title and breaks_out(tag, values):
+            self._svg = 0
+        self.svg_flags.append(self._svg > 0)
         if self._title:
             # Inside a title every tag is text to a browser: it is not in head and does not end head.
             self.in_head.append(False)
@@ -74,8 +95,11 @@ class _Tags(HTMLParser):
             self.in_head.append(self._head_start(tag))
             if tag == "template":
                 self._template += 1
+                self._template_svg.append(self._svg)
             elif tag == "noscript":
                 self._noscript += 1
+            elif tag == "svg":
+                self._svg += 1
             elif tag == "title":
                 self._title = True
         if tag in ("script", "style"):
@@ -102,15 +126,25 @@ class _Tags(HTMLParser):
             # Inside a title only its own end tag is seen; any other end tag is text.
             if tag == "title":
                 self._title = False
+        elif tag == "p":
+            # A </p> in foreign content breaks out of the svg, as a browser reads it.
+            self._svg = 0
         elif tag in ("head", "body", "html", "br"):
             # </head> ends head. A browser treats </body>, </html> and </br> as the start of the body,
             # so head is over too. Inside a template or noscript a browser may ignore them; ending head
             # is the safe side. Any other end tag is a parse error that a browser ignores in head.
             self._head = "over"
+            if tag == "br":
+                self._svg = 0
         elif tag == "template":
             self._template = max(0, self._template - 1)
+            # A template closed while an svg opened inside it is still open ends that svg: the parser breaks out.
+            if self._template_svg and self._template_svg.pop() == 0:
+                self._svg = 0
         elif tag == "noscript":
             self._noscript = max(0, self._noscript - 1)
+        elif tag == "svg":
+            self._svg = max(0, self._svg - 1)
         if self._open and self._open[0] == tag:
             open_tag, values, parts = self._open
             self.blocks.append((open_tag, values, "".join(parts)))
@@ -148,6 +182,11 @@ class _Tags(HTMLParser):
         # the first '>', so the rest of it is text: head is over.
         self._head = "over"
 
+    @property
+    def svg_depth(self):
+        """The number of svg elements still open at the end of the page."""
+        return self._svg
+
     def handle_pi(self, data):
         # A browser reads a processing instruction as a bogus comment; the reader does not follow
         # that, so head is over (the safe side).
@@ -167,12 +206,24 @@ class Page:
         self.base = base_of(name)
         self.tags = parser.tags
         self.blocks = parser.blocks
+        self._unclosed_svg = parser.svg_depth > 0
         self.startend = list(parser.startend)
         self.in_head = list(parser.in_head)
         self.repeated_attributes = list(parser.repeated)
+        # The attributes of each element inside an <svg>, by identity, as block_text matches a block to its tag.
+        self._svg_attrs = {id(attrs) for (_, attrs), inside in zip(parser.tags, parser.svg_flags) if inside}
 
     def find(self, tag):
         return [attrs for name, attrs in self.tags if name == tag]
+
+    @property
+    def unclosed_svg(self):
+        """Whether an svg is still open at the end of the page: a browser reads the rest of it as svg."""
+        return self._unclosed_svg
+
+    def in_svg(self, attrs):
+        """Whether the element with these attributes sits inside an <svg>."""
+        return id(attrs) in self._svg_attrs
 
 
 def url_of(name):
@@ -201,16 +252,34 @@ class Loaded(list):
         self.unreadable = list(unreadable)
 
 
+# The characters a browser and the reader could read differently: control characters other than tab, newline and
+# carriage return, the byte order marks, and the two noncharacters. Every text file of the site is read through
+# read_text, so a check and the browser see the same characters.
+REFUSED_CHARACTERS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff\ufffe\uffff]")
+BYTE_ORDER_MARKS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
+
+
 def read_text(root, path):
     """The text of a built file, or the reason it cannot be read as one."""
     if not _inside(root, path):
         return None, "a link that leaves the built folder"
     try:
-        return path.read_text(encoding="utf-8"), None
-    except UnicodeDecodeError:
-        return None, "not valid UTF-8"
+        data = path.read_bytes()
     except OSError:
         return None, "could not be read"
+    if any(data.startswith(mark) for mark in BYTE_ORDER_MARKS):
+        return None, "starts with a byte order mark, which is not allowed"
+    if b"\x00" in data:
+        return None, "holds a NUL byte, which is not allowed"
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "not valid UTF-8"
+    found = list(dict.fromkeys(f"U+{ord(char):04X}" for char in REFUSED_CHARACTERS.findall(text)))
+    if found:
+        return None, f"holds {', '.join(found)}, which is not allowed"
+    return text, None
+
 
 
 def load(dist):
