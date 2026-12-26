@@ -16,6 +16,8 @@ import check_security
 import check_seo
 import check_structure
 import pages
+from inline_scripts import DIGESTS
+from site_pages import PAGES
 
 PUBLIC = Path(__file__).resolve().parents[3] / "public"
 CHECKS = (
@@ -27,20 +29,22 @@ CHECKS = (
     check_redirects,
     check_retired,
     check_security,
-    check_csp,
 )
 
 
-def run(dist, public=PUBLIC):
+def run(dist, public=PUBLIC, site_pages=None, scripts=None):
     try:
         built = pages.load(dist)
     except Exception as exception:
         return [f"pages: could not load ({type(exception).__name__})"]
     if not built and not any(Path(dist).rglob("*.html")):
         return [f"{dist}: no built pages"]
-    errors = _guarded(check_files, dist, built, public)
+    site_pages = PAGES if site_pages is None else site_pages
+    scripts = DIGESTS if scripts is None else scripts
+    errors = _guarded(check_files, dist, built, public, site_pages)
     for module in CHECKS:
         errors.extend(_guarded(module, dist, built))
+    errors.extend(_guarded(check_csp, dist, built, scripts))
     return errors
 
 

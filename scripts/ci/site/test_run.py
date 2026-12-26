@@ -4,6 +4,7 @@ import os
 import tempfile
 import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import check_headers
@@ -25,6 +26,13 @@ def capture(arguments):
 
 
 class Run(unittest.TestCase):
+    def setUp(self):
+        # The lists of the site are the real ones; these tests build the fixture site, whose lists are its own.
+        for name, value in (("PAGES", fixture.SITE_PAGES), ("DIGESTS", fixture.SCRIPTS)):
+            patcher = mock.patch.object(run, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_a_good_site_exits_zero(self):
         dist = fixture.build(self, {"_headers": HEADERS})
         self.assertEqual(run.run(dist), [])

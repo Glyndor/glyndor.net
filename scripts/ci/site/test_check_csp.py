@@ -130,7 +130,8 @@ class Policy(unittest.TestCase):
     def test_non_utf8_script_is_reported(self):
         directory = fixture.build(self)
         Path(directory, "_astro", "a.js").write_bytes(b"\xff")
-        self.assertEqual(check_csp.check(directory, pages.load(directory)), ["a.js: not valid UTF-8"])
+        scripts = fixture.page_scripts(pages.load(directory))
+        self.assertEqual(check_csp.check(directory, pages.load(directory), scripts), ["a.js: not valid UTF-8"])
 
     def test_javascript_form_action_fails(self):
         errors = with_body(self, '<form action="javascript:x()"></form>')
@@ -267,13 +268,14 @@ class Policy(unittest.TestCase):
         Path(directory, "_astro", "a.js").write_bytes(b"\xff")
         Path(directory, "_astro", "a.js").chmod(0o000)
         self.addCleanup(Path(directory, "_astro", "a.js").chmod, 0o644)
-        errors = check_csp.check(directory, pages.load(directory))
+        errors = check_csp.check(directory, pages.load(directory), fixture.page_scripts(pages.load(directory)))
         self.assertTrue(any("could not be read" in error for error in errors), errors)
 
     def test_a_readable_script_without_findings_stays_valid(self):
         directory = fixture.build(self)
         Path(directory, "_astro", "a.js").write_text("console.log(2)", encoding="utf-8")
-        self.assertEqual(check_csp.check(directory, pages.load(directory)), [])
+        scripts = fixture.page_scripts(pages.load(directory))
+        self.assertEqual(check_csp.check(directory, pages.load(directory), scripts), [])
 
     def test_a_sha512_hash_is_accepted(self):
         policy = (
@@ -447,7 +449,9 @@ class Policy(unittest.TestCase):
                 self.assertEqual(replaced(self, fixture.CSP, upper), replaced(self, fixture.CSP, lower))
 
     def test_a_directive_that_takes_no_source_list_is_not_held_to_it(self):
-        policy = f"default-src 'self'; script-src 'self' 'sha256-{fixture.DIGEST}'; style-src 'self'; report-uri https://*;"
+        policy = (
+            f"default-src 'self'; script-src 'self' 'sha256-{fixture.DIGEST}'; style-src 'self'; sandbox https://*;"
+        )
         self.assertEqual(replaced(self, fixture.CSP, policy), [])
 
     def test_an_unparseable_script_reference_is_a_finding(self):

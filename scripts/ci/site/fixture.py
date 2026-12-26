@@ -117,7 +117,25 @@ def build(test, changes=None):
     return Path(directory.name)
 
 
+# The inline script and the pages of the fixture site, and the list of its scripts: the digests of the scripts of
+# the pages that the test builds, so that each test passes its own list. The list rule has its own test.
+SCRIPTS = frozenset({"sha256-" + DIGEST})
+SITE_PAGES = frozenset({"index.html", "es.html", "404.html", "es/404.html"})
+
+
+def page_scripts(built):
+    return frozenset(
+        "sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
+        for page in built
+        for tag, attrs, text in page.blocks
+        if tag == "script" and text and attrs.get("type") != "application/ld+json"
+    )
+
+
 def report(test, module, changes=None):
     """What one check module says about the site with these changes."""
     dist = build(test, changes)
-    return module.check(dist, pages.load(dist))
+    built = pages.load(dist)
+    if module.__name__ == "check_csp":
+        return module.check(dist, built, page_scripts(built))
+    return module.check(dist, built)

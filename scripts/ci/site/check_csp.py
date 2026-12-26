@@ -21,6 +21,7 @@ from references import (
     resource_references,
     served_by_this_site,
 )
+from inline_scripts import DIGESTS
 
 BANNED = ("'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'")
 WILDCARDS = {"*"}
@@ -365,6 +366,7 @@ def check_policy(page):
         if takes_sources(n):
             errors += origin_findings(page, n, policy[n])
             errors += foreign_host_findings(page, n, policy[n])
+    errors += [f"{page.name}: policy names {n}, which the site does not use" for n in REPORTING if n in policy]
     # A keyword is judged only where the directive takes a source list: the names of trusted-types are not sources.
     errors += [
         f"{page.name}: policy allows {value}"
@@ -376,7 +378,11 @@ def check_policy(page):
     return policy, index, errors
 
 
-def check_page(page):
+STYLESHEET = re.compile(r"/_astro/[A-Za-z0-9._-]+\.css")
+REPORTING = ("report-uri", "report-to")
+
+
+def check_page(page, scripts):
     policy, position, errors = check_policy(page)
     errors += [f"{page.name}: {tag} repeats the attribute {name}" for tag, name in page.repeated_attributes]
     # A base element moves where every relative reference of the page resolves;
@@ -398,6 +404,8 @@ def check_page(page):
         if executable and len(script_sources(attrs, svg)) > 1:
             errors.append(f"{page.name}: script has more than one of src, href and xlink:href")
         source = script_source(attrs, svg) if executable else attrs.get("href") if stylesheet else None
+        if stylesheet and source and served_by_this_site(source, page.base) and not STYLESHEET.fullmatch(source):
+            errors.append(f"{page.name}: stylesheet {source} is not a .css file of _astro")
         if source and not served_by_this_site(source, page.base):
             if is_analytics_script(tag, attrs, svg):
                 errors += analytics_script_findings(page, attrs, block_text(page, attrs))
@@ -430,11 +438,21 @@ def check_page(page):
         listed = [normal_hash(value) for value in effective(policy, f"{tag}-elem")]
         if not any(normal_hash(source) in listed for source in digests(text)):
             errors.append(f"{page.name}: inline {tag} without a hash in the policy")
+        elif tag == "script" and text and digest(text)[1:-1] not in scripts:
+            errors.append(
+                f"{page.name}: inline script {digest(text)[1:-1]} is not one of the scripts of the site; "
+                "a script of the site changed, and its digest has to be looked at and put in the list"
+            )
     return errors
 
 
-def check(dist, built):
-    errors = [error for page in built for error in check_page(page)]
+def check(dist, built, scripts=DIGESTS):
+    errors = [error for page in built for error in check_page(page, scripts)]
+    used = {digest(text)[1:-1] for page in built for tag, attrs, text in page.blocks if tag == "script" and text}
+    errors += [
+        f"inline_scripts.py: {entry} is used by no page of the site; remove it from the list"
+        for entry in sorted(set(scripts) - used)
+    ]
     for script in sorted(Path(dist).rglob("*.js")):
         text, problem = pages.read_text(Path(dist), script)
         if problem:

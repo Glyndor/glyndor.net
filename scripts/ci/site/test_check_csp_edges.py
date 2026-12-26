@@ -3,6 +3,7 @@ from pathlib import Path
 
 import check_csp
 import fixture
+import pages
 import references
 from test_check_csp import replaced, with_body
 
@@ -484,6 +485,24 @@ class KeywordForms(unittest.TestCase):
             errors,
             fixture.script_file("/_astro/evil.js"),
         )
+
+
+class PinnedScriptTypes(unittest.TestCase):
+    """An inline script of every executable type is held to the pinned list, not only a classic script."""
+
+    def test_an_inline_script_of_an_executable_type_outside_the_list_is_refused(self):
+        text = "document.title='x'"
+        policy_digest = check_csp.digest(text)
+        for script_type in ("module", "importmap", "speculationrules", "text/javascript", "", None, "MODULE"):
+            with self.subTest(type=script_type):
+                attribute = "" if script_type is None else f' type="{script_type}"'
+                page = fixture.files()["index.html"].replace("</body>", f"<script{attribute}>{text}</script></body>", 1)
+                page = page.replace("script-src 'self' ", f"script-src 'self' {policy_digest} ", 1)
+                dist = fixture.build(self, {"index.html": page})
+                errors = check_csp.check(dist, pages.load(dist), fixture.SCRIPTS)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("is not one of the scripts of the site", errors[0])
+
 
 if __name__ == "__main__":
     unittest.main()

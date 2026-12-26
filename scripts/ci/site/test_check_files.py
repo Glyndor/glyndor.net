@@ -18,7 +18,7 @@ PAGE = fixture.page("/", "en", "/", "/es")
 
 def check(test, changes):
     dist = fixture.build(test, changes)
-    return check_files.check(dist, pages.load(dist), fixture.PUBLIC)
+    return check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES)
 
 
 def css_link(name):
@@ -41,7 +41,13 @@ CASES = {
         {"INDEX.HTML": PAGE},
         ["INDEX.HTML: " + NOTHING, "index.html: differs from INDEX.HTML only by case"],
     ),
-    "a page with a segment in upper case": ({"Blog/post.html": PAGE}, ["Blog/post.html: " + NOTHING]),
+    "a page with a segment in upper case": (
+        {"Blog/post.html": PAGE},
+        [
+            'Blog/post.html: is not in the list of the site\'s pages; '
+            'add the line "Blog/post.html" to PAGES in site_pages.py'
+        ],
+    ),
     "a file without an extension": ({"privacy": PAGE}, ["privacy: " + NOTHING]),
     "a public file changed by one byte": (
         {"icon.png": ICON[:-1] + bytes([ICON[-1] ^ 1])},
@@ -60,6 +66,29 @@ CASES = {
         [],
     ),
     "an svg elsewhere in _astro": ({"_astro/x.Ab12Cd34.svg": "x"}, ["_astro/x.Ab12Cd34.svg: " + NOTHING]),
+    "an extra page in both languages": (
+        {"evil.html": PAGE, "es/evil.html": PAGE},
+        [
+            "es/evil.html: is not in the list of the site's pages; "
+            'add the line "es/evil.html" to PAGES in site_pages.py',
+            "evil.html: is not in the list of the site's pages; "
+            'add the line "evil.html" to PAGES in site_pages.py',
+        ],
+    ),
+    "a page of the list that is removed": (
+        {"es.html": None},
+        [
+            "es.html: is in the list of the site's pages and missing from the build; "
+            'remove the line "es.html" from PAGES in site_pages.py'
+        ],
+    ),
+    "an asset named only in a comment": (
+        {
+            "_astro/evil.Ab12Cd34.webp": "x",
+            "index.html": fixture.page("/", "en", "/", "/es", "<!-- /_astro/evil.Ab12Cd34.webp -->"),
+        },
+        ["_astro/evil.Ab12Cd34.webp: " + NOTHING],
+    ),
     "a gif, which the site does not use": (
         {"_astro/a.Ab12Cd34.gif": "x", "index.html": css_link("a.Ab12Cd34.gif")},
         ["_astro/a.Ab12Cd34.gif: " + NOTHING],
@@ -75,7 +104,10 @@ CASES = {
     ),
     "a case twin of a page": (
         {"ES.html": fixture.page("/es", "es", "/", "/es")},
-        ["ES.html: " + NOTHING, "es.html: differs from ES.html only by case"],
+        [
+            'ES.html: is not in the list of the site\'s pages; add the line "ES.html" to PAGES in site_pages.py',
+            "es.html: differs from ES.html only by case",
+        ],
     ),
     "a page that is not valid UTF-8": ({"bad.html": b"<html>\xff</html>"}, ["bad.html: " + NOTHING]),
     "a name with a blank": ({"my page.html": PAGE}, [f"my page.html: {OUTSIDE}"]),
@@ -126,13 +158,16 @@ class Files(unittest.TestCase):
     def test_an_empty_folder_fails(self):
         dist = fixture.build(self, {})
         (dist / "empty").mkdir()
-        self.assertEqual(check_files.check(dist, pages.load(dist), fixture.PUBLIC), ["empty: is an empty folder"])
+        self.assertEqual(
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
+            ["empty: is an empty folder"],
+        )
 
     def test_an_empty_folder_inside_well_known_fails(self):
         dist = fixture.build(self, {})
         (dist / ".well-known" / "sub").mkdir(parents=True)
         self.assertEqual(
-            check_files.check(dist, pages.load(dist), fixture.PUBLIC),
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
             [".well-known/sub: is not a name the deploy accepts"],
         )
 
@@ -140,7 +175,7 @@ class Files(unittest.TestCase):
         dist = fixture.build(self, {})
         os.symlink(dist / "index.html", dist / "link.html")
         self.assertEqual(
-            check_files.check(dist, pages.load(dist), fixture.PUBLIC),
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
             ["link.html: is a link, which is not allowed"],
         )
 
@@ -149,7 +184,7 @@ class Files(unittest.TestCase):
         (dist / "realdir").mkdir()
         os.symlink(dist / "realdir", dist / "_astro", target_is_directory=True)
         self.assertEqual(
-            check_files.check(dist, pages.load(dist), fixture.PUBLIC),
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
             ["_astro: is a link, which is not allowed", "realdir: is an empty folder"],
         )
 
@@ -162,7 +197,7 @@ class Files(unittest.TestCase):
         (dist / ".well-known" / "security.txt").unlink()
         os.symlink(target, dist / ".well-known" / "security.txt")
         self.assertEqual(
-            check_files.check(dist, pages.load(dist), fixture.PUBLIC),
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
             [".well-known/security.txt: is a link, which is not allowed"],
         )
 
@@ -188,7 +223,7 @@ class Files(unittest.TestCase):
                 Path(public, name).write_bytes(b"same bytes")
                 dist = fixture.build(self, {name: b"same bytes"})
                 self.assertEqual(
-                    check_files.check(dist, pages.load(dist), Path(public)),
+                    check_files.check(dist, pages.load(dist), Path(public), fixture.SITE_PAGES),
                     [
                         f"{name}: {dist_message}" if dist_message != NOTHING else f"{name}: {NOTHING}",
                         f"{name}: is a file of public/ that is not in the list of the site; add it to PUBLIC_FILES",
@@ -211,7 +246,7 @@ class Files(unittest.TestCase):
         svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
         dist = fixture.build(self, {"flags/en.svg": svg})
         self.assertEqual(
-            check_files.check(dist, pages.load(dist), self.public_with("flags/en.svg", svg)),
+            check_files.check(dist, pages.load(dist), self.public_with("flags/en.svg", svg), fixture.SITE_PAGES),
             [
                 "flags/en.svg: " + NOTHING,
                 "flags/en.svg: has other bytes than its pinned sha256; look at it and put its digest in the list",
@@ -223,7 +258,7 @@ class Files(unittest.TestCase):
         changed = real[:-1] + bytes([real[-1] ^ 1])
         dist = fixture.build(self, {"flags/en.svg": changed})
         self.assertEqual(
-            check_files.check(dist, pages.load(dist), self.public_with("flags/en.svg", changed)),
+            check_files.check(dist, pages.load(dist), self.public_with("flags/en.svg", changed), fixture.SITE_PAGES),
             [
                 "flags/en.svg: " + NOTHING,
                 "flags/en.svg: has other bytes than its pinned sha256; look at it and put its digest in the list",
@@ -232,13 +267,33 @@ class Files(unittest.TestCase):
 
     def test_the_real_flags_pass(self):
         dist = fixture.build(self, {})
-        self.assertEqual(check_files.check(dist, pages.load(dist), fixture.PUBLIC), [])
+        self.assertEqual(check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES), [])
 
     def test_the_real_build_passes(self):
         if not (ROOT / "dist").is_dir():
             self.skipTest("the build is not in the repository")
-        self.assertEqual(check_files.check(ROOT / "dist", pages.load(ROOT / "dist"), fixture.PUBLIC), [])
+        self.assertEqual(
+            check_files.check(ROOT / "dist", pages.load(ROOT / "dist"), fixture.PUBLIC),
+            [],
+        )
 
+
+    def test_an_asset_that_a_linked_stylesheet_refers_to_is_accounted(self):
+        changes = {
+            "_astro/a.B2Fu0zNf.css": "@view-transition{navigation:auto}a{background:url(/_astro/img.Ab12Cd34.webp)}",
+            "_astro/img.Ab12Cd34.webp": "x",
+        }
+        self.assertEqual(check(self, changes), [])
+
+    def test_an_asset_that_an_unlinked_stylesheet_refers_to_is_refused(self):
+        changes = {
+            "_astro/d.Ab12Cd34.css": "a{background:url(/_astro/img2.Ab12Cd34.webp)}",
+            "_astro/img2.Ab12Cd34.webp": "x",
+        }
+        self.assertEqual(
+            check(self, changes),
+            ["_astro/d.Ab12Cd34.css: " + NOTHING, "_astro/img2.Ab12Cd34.webp: " + NOTHING],
+        )
 
 if __name__ == "__main__":
     unittest.main()
