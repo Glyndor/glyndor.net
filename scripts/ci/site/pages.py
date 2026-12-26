@@ -1,7 +1,6 @@
 """Read a built site the way the static host serves it."""
 
 import os
-import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -255,7 +254,13 @@ class Loaded(list):
 # The characters a browser and the reader could read differently: control characters other than tab, newline and
 # carriage return, the byte order marks, and the two noncharacters. Every text file of the site is read through
 # read_text, so a check and the browser see the same characters.
-REFUSED_CHARACTERS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff\ufffe\uffff]")
+REFUSED_CHARACTERS = frozenset(
+    [chr(code) for code in range(0x00, 0x09)]
+    + [chr(0x0B), chr(0x0C)]
+    + [chr(code) for code in range(0x0E, 0x20)]
+    + [chr(code) for code in range(0x7F, 0xA0)]
+    + [chr(0xFEFF), chr(0xFFFE), chr(0xFFFF)]
+)
 BYTE_ORDER_MARKS = (b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff")
 
 
@@ -275,7 +280,7 @@ def read_text(root, path):
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return None, "not valid UTF-8"
-    found = list(dict.fromkeys(f"U+{ord(char):04X}" for char in REFUSED_CHARACTERS.findall(text)))
+    found = list(dict.fromkeys(f"U+{ord(char):04X}" for char in text if char in REFUSED_CHARACTERS))
     if found:
         return None, f"holds {', '.join(found)}, which is not allowed"
     return text, None
