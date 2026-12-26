@@ -5,14 +5,17 @@ other checks know how to read it.
 
 import re
 
-# The elements the site uses today, and the plain text elements a post may need. style is not one of them.
+# The elements the site uses today, and the plain text elements a post may need. style and noscript are not
+# among them: a browser reads their content as raw text, which the reader does not.
 ELEMENTS = frozenset(
     """
     a article body button code dd details div dl dt footer h1 h2 head header html img li link main meta
     nav p path pre rect script section span strong summary svg table tbody td th thead title tr ul
-    h3 h4 ol em b i blockquote br hr kbd time figure figcaption small sup sub del ins caption noscript
+    h3 h4 ol em b i blockquote br hr kbd time figure figcaption small sup sub del ins caption
     """.split()
 )
+# The only elements an svg may hold: a browser reads the content of any other one in foreign content.
+SVG_CHILDREN = frozenset({"path", "rect"})
 # The attributes any element may carry. Every aria-* name made of lower case letters is allowed too.
 ANY = frozenset({"id", "class", "lang", "dir", "hidden", "title", "tabindex", "role"})
 ARIA = re.compile(r"aria-[a-z]+")
@@ -85,12 +88,23 @@ META_PROPERTIES = frozenset(
 )
 HTTP_EQUIV = frozenset({"content-security-policy"})
 
-# Patterns over the raw text, for what the reader does not see: comments, scripts and start tags.
-COMMENT = re.compile(r"<!--.*?-->", re.S)
-BLOCK = re.compile(r"<(script|style)\b.*?</\1\b[^>]*>", re.I | re.S)
-START_TAG = re.compile(r"<([A-Za-z][^\s/>]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>")
+# Comments and the text of script and style, read from left to right as a browser reads them: a comment ends
+# at its first --> or --!>, a script or style at its first end tag of the same name.
+RAW_BLOCK = re.compile(r"<!--.*?--!?>|<(script|style)\b[^>]*>(.*?)</\1\b[^>]*>", re.I | re.S)
 # The one camel-case attribute the site uses: an svg carries viewBox, which the html parser reads in any case.
 SVG_CASE = ("svg", "viewBox")
+START_TAG = re.compile(r"<([A-Za-z][^\s/>]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>")
+# A start tag as the raw text holds it: no < or > inside, so a quote that is left open runs to its >.
+TAG = re.compile(r"<[A-Za-z][^<>]*>")
+TITLE = re.compile(r"<title\b[^>]*>(.*?)</title", re.I | re.S)
+TITLE_START = re.compile(r"<title\b", re.I)
+SLASH_AFTER_NAME = re.compile(r"<[A-Za-z][^\s/>]*/(?!>)")
+BOGUS_DECLARATION = re.compile(r"<!(?!--|doctype\b|\[)", re.I)
+UNCLOSED_COMMENT = re.compile(r"<!--(?!-?>)")
+BAD_END_TAG = re.compile(r"</(?![A-Za-z])")
+SCRIPT_END_TAG = re.compile(r"</(script|style)(?!>)", re.I)
+SELF_CLOSED_BLOCK = re.compile(r"<(script|style)\b[^>]*/>", re.I)
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
 
 
 def check(dist, built):
@@ -104,9 +118,13 @@ def check(dist, built):
 
 def _list_findings(page):
     messages = []
+    if page.unclosed_svg:
+        messages.append("svg is never closed")
     for tag, attrs in page.tags:
         if tag not in ELEMENTS:
             messages.append(f"element <{tag}> is not in the list of the site")
+        if page.in_svg(attrs) and tag not in SVG_CHILDREN:
+            messages.append(f"element <{tag}> is not allowed inside <svg>")
         for name in attrs:
             if not _allowed(tag, name):
                 messages.append(f"attribute {name} on <{tag}> is not in the list of the site")
@@ -141,8 +159,16 @@ def _relations(attrs, tag, allowed):
 
 
 def _raw_findings(page):
-    messages = []
     text = page.text
+    stripped = RAW_BLOCK.sub(" ", text)
+    messages = _declaration_findings(text) + _script_findings(text)
+    messages += _structure_findings(stripped)
+    messages += _case_findings(stripped)
+    return messages
+
+
+def _declaration_findings(text):
+    messages = []
     if "<![" in text:
         messages.append("markup declaration <![ is not allowed")
     if "<?" in text:
@@ -153,15 +179,58 @@ def _raw_findings(page):
         messages.append("comment opened by <!--> is not allowed")
     if "<!--->" in text:
         messages.append("comment opened by <!---> is not allowed")
-    messages.extend(_case_findings(page.text))
+    messages += [f"control character U+{ord(char):04X} is not allowed" for char in CONTROL.findall(text)]
     return messages
 
 
-def _case_findings(text):
-    """Names written in upper case: the reader lower-cases them, so they are read from the raw text."""
-    text = BLOCK.sub(" ", COMMENT.sub(" ", text))
+def _script_findings(text):
+    """What a browser reads differently inside script and style, and in their end tags, whatever the script type."""
     messages = []
-    for match in START_TAG.finditer(text):
+    for match in RAW_BLOCK.finditer(text):
+        if match.group(1) and match.group(1).lower() == "script":
+            body = match.group(2).lower()
+            if "<!--" in body:
+                messages.append("script text holds <!--, which a browser and the reader read differently")
+            if "<script" in body:
+                messages.append("script text holds <script, which a browser and the reader read differently")
+    if SCRIPT_END_TAG.search(text):
+        messages.append("end tag </script or </style followed by a character other than > is not allowed")
+    if SELF_CLOSED_BLOCK.search(text):
+        messages.append("script or style start tag ending in /> is not allowed")
+    return messages
+
+
+def _structure_findings(stripped):
+    """Markup a browser and the reader split differently, read from the text without comments and scripts."""
+    messages = []
+    if any("<" in match.group(1) for match in TITLE.finditer(stripped)):
+        messages.append("text of <title> holds <, which a browser and the reader read differently")
+    if len(TITLE_START.findall(stripped)) != len(TITLE.findall(stripped)):
+        messages.append("title that is not closed is not allowed")
+    if SLASH_AFTER_NAME.search(stripped):
+        messages.append("slash after a tag name is not allowed")
+    if BOGUS_DECLARATION.search(stripped):
+        messages.append("declaration <! other than a comment or the doctype is not allowed")
+    if UNCLOSED_COMMENT.search(stripped):
+        messages.append("comment that is not closed is not allowed")
+    if BAD_END_TAG.search(stripped):
+        messages.append("end tag without a letter after </ is not allowed")
+    if any(_open_quote(tag) for tag in TAG.findall(stripped)):
+        messages.append("quote in a start tag that is not closed inside that tag is not allowed")
+    return messages
+
+
+def _open_quote(tag):
+    """Whether a start tag holds a quote that its own text does not close."""
+    rest = re.sub(r"\"[^\"]*\"", "", tag)
+    rest = re.sub(r"'[^']*'", "", rest)
+    return '"' in rest or "'" in rest
+
+
+def _case_findings(stripped):
+    """Names written in upper case: the reader lower-cases them, so they are read from the raw text."""
+    messages = []
+    for match in START_TAG.finditer(stripped):
         tag, rest = match.group(1), match.group(2)
         if tag != tag.lower():
             messages.append(f"element <{tag}> is not in lower case")

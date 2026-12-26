@@ -59,6 +59,11 @@ class Run(unittest.TestCase):
         dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", "<iframe></iframe>")})
         self.assertIn("index.html: element <iframe> is not in the list of the site", run.run(dist))
 
+    def test_an_upper_case_img_from_another_host_is_refused_by_the_run_today(self):
+        body = '<p title="<!--"><IMG SRC="https://evil.example/x.png"></p><!-- -->'
+        dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", body)})
+        self.assertIn("index.html: https://evil.example/x.png is not served by this site", run.run(dist))
+
     def test_a_malformed_headers_line_is_reported_once(self):
         dist = fixture.build(self, {"_headers": HEADERS + "  Cache-Control\n"})
         self.assertEqual(

@@ -181,6 +181,11 @@ class _Tags(HTMLParser):
         # the first '>', so the rest of it is text: head is over.
         self._head = "over"
 
+    @property
+    def svg_depth(self):
+        """The number of svg elements still open at the end of the page."""
+        return self._svg
+
     def handle_pi(self, data):
         # A browser reads a processing instruction as a bogus comment; the reader does not follow
         # that, so head is over (the safe side).
@@ -200,6 +205,7 @@ class Page:
         self.base = base_of(name)
         self.tags = parser.tags
         self.blocks = parser.blocks
+        self._unclosed_svg = parser.svg_depth > 0
         self.startend = list(parser.startend)
         self.in_head = list(parser.in_head)
         self.repeated_attributes = list(parser.repeated)
@@ -208,6 +214,11 @@ class Page:
 
     def find(self, tag):
         return [attrs for name, attrs in self.tags if name == tag]
+
+    @property
+    def unclosed_svg(self):
+        """Whether an svg is still open at the end of the page: a browser reads the rest of it as svg."""
+        return self._unclosed_svg
 
     def in_svg(self, attrs):
         """Whether the element with these attributes sits inside an <svg>."""
