@@ -142,5 +142,16 @@ class Run(unittest.TestCase):
         )
 
 
+    def test_a_worker_file_next_to_the_repository_headers_fails(self):
+        dist = fixture.build(self, {"_headers": HEADERS, "_worker.js": "x"})
+        self.assertEqual(run.run(dist), ["_worker.js: not a special file of the deploy"])
+
+    def test_a_hostile_redirect_next_to_the_repository_headers_fails(self):
+        dist = fixture.build(self, {"_headers": HEADERS, "_redirects": "/blog https://evil.example/ 301\n"})
+        self.assertIn(
+            "_redirects:1: not in the list of the site; add it to RULES in check_redirects.py", run.run(dist)
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

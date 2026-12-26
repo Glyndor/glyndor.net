@@ -9,12 +9,24 @@ import check_csp
 import check_headers
 import check_links
 import check_markup
+import check_redirects
 import check_retired
 import check_seo
+import check_special
 import check_structure
 import pages
 
-CHECKS = (check_markup, check_links, check_structure, check_seo, check_headers, check_retired, check_csp)
+CHECKS = (
+    check_markup,
+    check_links,
+    check_structure,
+    check_seo,
+    check_special,
+    check_headers,
+    check_redirects,
+    check_retired,
+    check_csp,
+)
 
 
 def run(dist):

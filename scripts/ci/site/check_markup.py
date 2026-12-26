@@ -4,6 +4,7 @@ other checks know how to read it.
 """
 
 import re
+from collections import namedtuple
 
 # The elements the site uses today, and the plain text elements a post may need. style and noscript are not
 # among them: a browser reads their content as raw text, which the reader does not.
@@ -87,23 +88,37 @@ META_PROPERTIES = frozenset(
     }
 )
 HTTP_EQUIV = frozenset({"content-security-policy"})
+# The content of the meta names whose value the site fixes. A viewport that is not the one the site
+# uses can fix the width of the page or take the zoom away from the reader.
+META_CONTENT = {
+    "viewport": "width=device-width, initial-scale=1",
+}
 
-# Comments and the text of script and style, read from left to right as a browser reads them: a comment ends
-# at its first --> or --!>, a script or style at its first end tag of the same name.
-RAW_BLOCK = re.compile(r"<!--.*?--!?>|<(script|style)\b[^>]*>(.*?)</\1\b[^>]*>", re.I | re.S)
+# One scanner over the raw text, read from left to right as a browser reads it: at each position the first
+# alternative that matches takes the piece. A comment runs to its first --> or --!> (or to the end), and
+# <!--> and <!---> are complete comments of their own. A script or
+# style element runs to its end tag, with its body. A start or end tag runs to its >, and a quoted value is
+# consumed whole, as a browser reads it, so a < or a comment opener inside it is part of the tag. A stray < and
+# any other text are pieces of their own.
+PIECE = re.compile(
+    r"(?P<comment><!--(?:-?>)|<!--.*?(?:-->|--!>|\Z))"
+    r"|(?P<element><(?P<name>script|style)\b(?:[^<>\"']|\"[^\"]*\"|'[^']*'|[\"'])*>)"
+    r"(?P<body>.*?)(?P<end></(?P=name)\b[^>]*>|\Z)"
+    r"|(?P<tag><[A-Za-z/](?:[^<>\"']|\"[^\"]*\"|'[^']*'|[\"'])*>?)"
+    r"|(?P<stray><)"
+    r"|(?P<text>[^<]+)",
+    re.I | re.S,
+)
+Piece = namedtuple("Piece", "kind text body end name")
 # The one camel-case attribute the site uses: an svg carries viewBox, which the html parser reads in any case.
 SVG_CASE = ("svg", "viewBox")
 START_TAG = re.compile(r"<([A-Za-z][^\s/>]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>")
-# A start tag as the raw text holds it: no < or > inside, so a quote that is left open runs to its >.
-TAG = re.compile(r"<[A-Za-z][^<>]*>")
-TITLE = re.compile(r"<title\b[^>]*>(.*?)</title", re.I | re.S)
+TITLE = re.compile(r"<title\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>(.*?)</title", re.I | re.S)
 TITLE_START = re.compile(r"<title\b", re.I)
+QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
 SLASH_AFTER_NAME = re.compile(r"<[A-Za-z][^\s/>]*/(?!>)")
 BOGUS_DECLARATION = re.compile(r"<!(?!--|doctype\b|\[)", re.I)
-UNCLOSED_COMMENT = re.compile(r"<!--(?!-?>)")
 BAD_END_TAG = re.compile(r"</(?![A-Za-z])")
-SCRIPT_END_TAG = re.compile(r"</(script|style)(?!>)", re.I)
-SELF_CLOSED_BLOCK = re.compile(r"<(script|style)\b[^>]*/>", re.I)
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
 
 
@@ -148,6 +163,9 @@ def _value_findings(tag, attrs):
         for name, allowed in (("name", META_NAMES), ("property", META_PROPERTIES), ("http-equiv", HTTP_EQUIV)):
             if name in attrs and attrs[name] not in allowed:
                 messages.append(f'meta {name} "{attrs[name]}" is not in the list of the site')
+        name = attrs.get("name")
+        if name in META_CONTENT and attrs.get("content") != META_CONTENT[name]:
+            messages.append(f'meta name "{name}" has another content')
     return messages
 
 
@@ -160,11 +178,37 @@ def _relations(attrs, tag, allowed):
 
 def _raw_findings(page):
     text = page.text
-    stripped = RAW_BLOCK.sub(" ", text)
-    messages = _declaration_findings(text) + _script_findings(text)
-    messages += _structure_findings(stripped)
+    pieces = _pieces(text)
+    stripped = "".join(_kept(piece) for piece in pieces)
+    messages = _declaration_findings(text) + _piece_findings(pieces)
+    messages += _structure_findings(page, stripped)
     messages += _case_findings(stripped)
     return messages
+
+
+def _pieces(text):
+    """The pieces of the raw text, left to right: comments, script and style with their bodies, tags and text."""
+    pieces = []
+    for match in PIECE.finditer(text):
+        if match.group("comment") is not None:
+            pieces.append(Piece("comment", match.group("comment"), "", "", ""))
+        elif match.group("element") is not None:
+            name = match.group("name").lower()
+            pieces.append(Piece("element", match.group("element"), match.group("body"), match.group("end"), name))
+        elif match.group("tag") is not None:
+            pieces.append(Piece("tag", match.group("tag"), "", "", ""))
+        else:
+            pieces.append(Piece("text", match.group(0), "", "", ""))
+    return pieces
+
+
+def _kept(piece):
+    """The text a piece keeps for the structure and case checks: tags and text, but no comment and no body."""
+    if piece.kind == "comment":
+        return ""
+    if piece.kind == "element":
+        return piece.text + piece.end
+    return piece.text
 
 
 def _declaration_findings(text):
@@ -183,40 +227,54 @@ def _declaration_findings(text):
     return messages
 
 
-def _script_findings(text):
-    """What a browser reads differently inside script and style, and in their end tags, whatever the script type."""
+def _piece_findings(pieces):
+    """What a browser reads differently in one piece: a comment, a script or style, and a tag."""
     messages = []
-    for match in RAW_BLOCK.finditer(text):
-        if match.group(1) and match.group(1).lower() == "script":
-            body = match.group(2).lower()
-            if "<!--" in body:
-                messages.append("script text holds <!--, which a browser and the reader read differently")
-            if "<script" in body:
-                messages.append("script text holds <script, which a browser and the reader read differently")
-    if SCRIPT_END_TAG.search(text):
+    for piece in pieces:
+        if piece.kind == "comment" and not piece.text.endswith(("-->", "--!>")):
+            messages.append("comment that is not closed is not allowed")
+        if piece.kind == "element":
+            messages += _element_findings(piece)
+        if piece.kind in ("tag", "element"):
+            if any("<" in value for value in QUOTED.findall(piece.text)):
+                messages.append("attribute value with a < in the source is not allowed; write &lt;")
+            if _open_quote(piece.text):
+                messages.append("quote in a start tag that is not closed inside that tag is not allowed")
+    return messages
+
+
+def _element_findings(piece):
+    messages = []
+    if piece.name == "script":
+        body = piece.body.lower()
+        if "<!--" in body:
+            messages.append("script text holds <!--, which a browser and the reader read differently")
+        if "<script" in body:
+            messages.append("script text holds <script, which a browser and the reader read differently")
+    if not piece.end:
+        messages.append(f"{piece.name} that is not closed is not allowed")
+    elif not re.fullmatch(rf"</{piece.name}>", piece.end, re.I):
         messages.append("end tag </script or </style followed by a character other than > is not allowed")
-    if SELF_CLOSED_BLOCK.search(text):
+    if piece.text.endswith("/>"):
         messages.append("script or style start tag ending in /> is not allowed")
     return messages
 
 
-def _structure_findings(stripped):
-    """Markup a browser and the reader split differently, read from the text without comments and scripts."""
+def _structure_findings(page, stripped):
+    """Markup a browser and the reader split differently, read from the text without comments and bodies."""
     messages = []
     if any("<" in match.group(1) for match in TITLE.finditer(stripped)):
         messages.append("text of <title> holds <, which a browser and the reader read differently")
     if len(TITLE_START.findall(stripped)) != len(TITLE.findall(stripped)):
         messages.append("title that is not closed is not allowed")
+    if "title" in page.startend:
+        messages.append("title start tag ending in /> is not allowed")
     if SLASH_AFTER_NAME.search(stripped):
         messages.append("slash after a tag name is not allowed")
     if BOGUS_DECLARATION.search(stripped):
         messages.append("declaration <! other than a comment or the doctype is not allowed")
-    if UNCLOSED_COMMENT.search(stripped):
-        messages.append("comment that is not closed is not allowed")
     if BAD_END_TAG.search(stripped):
         messages.append("end tag without a letter after </ is not allowed")
-    if any(_open_quote(tag) for tag in TAG.findall(stripped)):
-        messages.append("quote in a start tag that is not closed inside that tag is not allowed")
     return messages
 
 

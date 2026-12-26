@@ -56,6 +56,7 @@ class Raw(unittest.TestCase):
             [
                 "index.html: element <iframe> is not in the list of the site",
                 "index.html: attribute src on <iframe> is not in the list of the site",
+                "index.html: attribute value with a < in the source is not allowed; write &lt;",
                 "index.html: text of <title> holds <, which a browser and the reader read differently",
             ],
         )
@@ -98,6 +99,7 @@ class Raw(unittest.TestCase):
             errors,
             [
                 'index.html: attribute " on <p> is not in the list of the site',
+                "index.html: attribute value with a < in the source is not allowed; write &lt;",
                 "index.html: quote in a start tag that is not closed inside that tag is not allowed",
             ],
         )
@@ -145,6 +147,52 @@ class Raw(unittest.TestCase):
             ["index.html: quote in a start tag that is not closed inside that tag is not allowed"],
         )
 
+
+    def test_a_less_than_inside_an_attribute_value_is_refused(self):
+        errors = with_body(self, '<p title="a<b">x</p>')
+        self.assertEqual(errors, ["index.html: attribute value with a < in the source is not allowed; write &lt;"])
+
+    def test_a_self_closed_title_is_refused(self):
+        errors = with_body(self, "<title/>")
+        self.assertEqual(
+            errors,
+            [
+                "index.html: title that is not closed is not allowed",
+                "index.html: title start tag ending in /> is not allowed",
+            ],
+        )
+
+    def test_a_script_that_is_not_closed_is_refused(self):
+        page = "<!DOCTYPE html><html><head></head><body><script>x()"
+        errors = fixture.report(self, check_markup, {"index.html": page})
+        self.assertEqual(errors, ["index.html: script that is not closed is not allowed"])
+
+    def test_a_structure_or_case_finding_between_a_quote_with_a_comment_opener_is_found(self):
+        between = '<p title="<!--">{}</p><!-- -->'
+        findings = {
+            "<DIV>x</DIV>": ["element <DIV> is not in lower case"],
+            '<IMG SRC="/x.png">': [
+                "element <IMG> is not in lower case",
+                "attribute SRC on <IMG> is not in lower case",
+            ],
+            "<title/>": ["title start tag ending in /> is not allowed"],
+            '<a/href="/x">x</a>': ["slash after a tag name is not allowed"],
+            "<svg><title>x</title></svg>": ["element <title> is not allowed inside <svg>"],
+            "<!x>": ["declaration <! other than a comment or the doctype is not allowed"],
+            "</ p>": ["end tag without a letter after </ is not allowed"],
+            "<p title=don't>x</p>": [
+                "quote in a start tag that is not closed inside that tag is not allowed",
+            ],
+            "<script>var a='<!--';</script>": [
+                "script text holds <!--, which a browser and the reader read differently",
+            ],
+        }
+        for piece, expected in findings.items():
+            with self.subTest(piece=piece):
+                errors = with_body(self, between.format(piece))
+                self.assertIn("index.html: attribute value with a < in the source is not allowed; write &lt;", errors)
+                for message in expected:
+                    self.assertIn("index.html: " + message, errors)
 
 if __name__ == "__main__":
     unittest.main()

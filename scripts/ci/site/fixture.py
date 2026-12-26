@@ -32,7 +32,9 @@ def page(path, lang, english, spanish, body="", noindex=False):
         )
     return (
         f'<!DOCTYPE html><html lang="{lang}"><head>'
-        f'<meta http-equiv="content-security-policy" content="{CSP}">{head}'
+        f'<meta http-equiv="content-security-policy" content="{CSP}">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'{head}'
         '<link rel="stylesheet" href="/_astro/a.css">'
         "</head><body><h1>Title</h1>"
         f'{body}<a href="/">home</a><script type="module">{SCRIPT}</script></body></html>'
@@ -63,6 +65,7 @@ def files():
         "es/404.html": page("/es/404", "es", "", "", noindex=True),
         "_astro/a.css": "@view-transition{navigation:auto}.anim-at-60{animation-delay:60ms}",
         "sitemap-0.xml": sitemap("", "/es"),
+        "_redirects": "/security.txt /.well-known/security.txt 301\n",
     }
 
 

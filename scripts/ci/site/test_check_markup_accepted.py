@@ -53,6 +53,9 @@ class Accepted(unittest.TestCase):
     def test_an_element_after_a_closed_svg_is_not_inside_it(self):
         self.assertEqual(with_body(self, '<svg><path d="M0 0"/></svg><a href="/">x</a>'), [])
 
+    def test_the_viewport_of_the_site_passes(self):
+        self.assertEqual(fixture.report(self, check_markup, {}), [])
+
 
 if __name__ == "__main__":
     unittest.main()

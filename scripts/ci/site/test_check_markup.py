@@ -180,7 +180,13 @@ class Markup(unittest.TestCase):
 
     def test_a_noscript_element_is_refused(self):
         errors = with_body(self, '<noscript><p title="</noscript><iframe src=x>"></p></noscript>')
-        self.assertEqual(errors, ["index.html: element <noscript> is not in the list of the site"])
+        self.assertEqual(
+            errors,
+            [
+                "index.html: element <noscript> is not in the list of the site",
+                "index.html: attribute value with a < in the source is not allowed; write &lt;",
+            ],
+        )
 
     def test_an_svg_title_is_refused(self):
         errors = with_body(self, "<svg><title>x</title></svg>")
@@ -217,6 +223,40 @@ class Markup(unittest.TestCase):
                 "index.html: element <textarea> is not in the list of the site",
                 "index.html: element <plaintext> is not in the list of the site",
             ],
+        )
+
+
+    def test_another_viewport_fails(self):
+        errors = replaced(
+            self,
+            '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            '<meta name="viewport" content="width=1100, user-scalable=no">',
+        )
+        self.assertEqual(errors, ['index.html: meta name "viewport" has another content'])
+
+    def test_a_viewport_meta_without_content_fails(self):
+        errors = replaced(
+            self,
+            '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            '<meta name="viewport">',
+        )
+        self.assertEqual(errors, ['index.html: meta name "viewport" has another content'])
+
+    def test_a_style_that_is_not_closed_fails(self):
+        errors = with_body(self, "<style>a{}")
+        self.assertEqual(
+            errors,
+            [
+                "index.html: element <style> is not in the list of the site",
+                "index.html: style that is not closed is not allowed",
+            ],
+        )
+
+    def test_a_less_than_inside_a_script_start_tag_value_fails(self):
+        errors = with_body(self, '<script type="a<b">x</script>')
+        self.assertEqual(
+            errors,
+            ["index.html: attribute value with a < in the source is not allowed; write &lt;"],
         )
 
 
