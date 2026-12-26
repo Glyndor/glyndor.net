@@ -282,9 +282,9 @@ class Policy(unittest.TestCase):
         )
         self.assertEqual(replaced(self, fixture.CSP, policy), [])
 
-    def test_a_relative_script_is_served_by_this_site(self):
+    def test_a_relative_script_of_this_site_is_refused(self):
         errors = with_body(self, '<script src="a.js"></script>')
-        self.assertEqual(errors, [])
+        self.assertEqual(errors, fixture.script_file("a.js"))
 
     def test_a_backslash_reference_to_another_host_is_refused(self):
         errors = with_body(self, '<script src="/\\evil.example/a.js"></script>')
@@ -605,8 +605,8 @@ class SvgScript(unittest.TestCase):
         errors = with_body(self, '<svg><script href="https://cdn.example/x.js">alert(1)</script></svg>')
         self.assertEqual(errors, ["index.html: https://cdn.example/x.js is not served by this site"])
 
-    def test_a_local_svg_script_href_is_served_by_this_site(self):
-        self.assertEqual(with_body(self, '<svg><script href="a.js"></script></svg>'), [])
+    def test_a_local_svg_script_href_of_this_site_is_refused(self):
+        self.assertEqual(with_body(self, '<svg><script href="a.js"></script></svg>'), fixture.script_file("a.js"))
 
     def test_an_svg_script_with_two_or_more_sources_is_refused(self):
         for sources in ('src="a.js" href="b.js"', 'href="a.js" xlink:href="b.js"', 'src="a.js" xlink:href="b.js"'):

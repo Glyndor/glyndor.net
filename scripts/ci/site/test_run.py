@@ -31,7 +31,7 @@ class Run(unittest.TestCase):
         self.assertEqual(run.main([str(dist)]), 0)
 
     def test_a_broken_site_exits_one(self):
-        self.assertEqual(run.main([str(fixture.build(self))]), 1)
+        self.assertEqual(run.main([str(fixture.build(self, {"_headers": None}))]), 1)
 
     def test_an_empty_directory_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -68,7 +68,15 @@ class Run(unittest.TestCase):
         dist = fixture.build(self, {"_headers": HEADERS + "  Cache-Control\n"})
         self.assertEqual(
             capture([str(dist)]),
-            (1, [f"_headers:{LINE}: not a 'Name: value' line", "site checks: 1 problem(s)"]),
+            (
+                1,
+                [
+                    "_headers: nothing accounts for this file",
+                    "_headers: is a file of public/ and differs from it",
+                    f"_headers:{LINE}: not a 'Name: value' line",
+                    "site checks: 3 problem(s)",
+                ],
+            ),
         )
 
     def test_an_empty_directory_says_no_built_pages(self):
@@ -128,23 +136,23 @@ class Run(unittest.TestCase):
         broken.check = check
         self.addCleanup(setattr, run, "CHECKS", run.CHECKS)
         run.CHECKS = (broken, check_headers)
-        dist = fixture.build(self)
+        dist = fixture.build(self, {"_headers": None})
         self.assertEqual(
             capture([str(dist)]),
             (
                 1,
                 [
+                    "_headers: is a file of public/ and is missing from the build",
                     "broken_check: could not run: ValueError",
                     "_headers: missing",
-                    "site checks: 2 problem(s)",
+                    "site checks: 3 problem(s)",
                 ],
             ),
         )
 
-
     def test_a_worker_file_next_to_the_repository_headers_fails(self):
         dist = fixture.build(self, {"_headers": HEADERS, "_worker.js": "x"})
-        self.assertEqual(run.run(dist), ["_worker.js: not a special file of the deploy"])
+        self.assertEqual(run.run(dist), ["_worker.js: is not a name the deploy accepts"])
 
     def test_a_hostile_redirect_next_to_the_repository_headers_fails(self):
         dist = fixture.build(self, {"_headers": HEADERS, "_redirects": "/blog https://evil.example/ 301\n"})

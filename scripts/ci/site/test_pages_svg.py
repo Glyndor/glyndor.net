@@ -2,6 +2,7 @@
 
 import unittest
 
+import fixture
 import pages
 from test_check_csp import with_body
 
@@ -38,7 +39,10 @@ class SvgScripts(unittest.TestCase):
     """A script in an svg reads its file from its source attributes; once the svg context ends it is an HTML script."""
 
     def test_an_svg_script_with_an_xlink_href_of_this_site_needs_no_hash(self):
-        self.assertEqual(with_body(self, '<svg><script xlink:href="/a.js">alert(1)</script></svg>'), [])
+        self.assertEqual(
+            with_body(self, '<svg><script xlink:href="/a.js">alert(1)</script></svg>'),
+            fixture.script_file("/a.js"),
+        )
 
     def test_an_inline_svg_script_still_needs_a_hash(self):
         self.assertEqual(with_body(self, "<svg><script>alert(1)</script></svg>"), [HASH_ERROR])
@@ -62,7 +66,10 @@ class SvgScripts(unittest.TestCase):
         self.assertEqual(with_body(self, '<template><svg></template><script href="a.js">alert(1)</script>'), [HASH_ERROR])
 
     def test_a_template_opened_and_closed_inside_an_svg_keeps_the_svg(self):
-        self.assertEqual(with_body(self, '<svg><template></template><script href="/a.js"></script></svg>'), [])
+        self.assertEqual(
+            with_body(self, '<svg><template></template><script href="/a.js"></script></svg>'),
+            fixture.script_file("/a.js"),
+        )
 
     def test_an_html_breakout_tag_ends_the_svg_context(self):
         self.assertEqual(with_body(self, f'<svg><div></div><script href="{FOREIGN_SCRIPT}">alert(1)</script>'), [HASH_ERROR])
@@ -74,7 +81,10 @@ class SvgScripts(unittest.TestCase):
         )
 
     def test_a_font_without_a_presentation_attribute_keeps_the_svg_context(self):
-        self.assertEqual(with_body(self, '<svg><font><script href="/a.js"></script></font></svg>'), [])
+        self.assertEqual(
+            with_body(self, '<svg><font><script href="/a.js"></script></font></svg>'),
+            fixture.script_file("/a.js"),
+        )
 
     def test_a_line_break_end_tag_ends_the_svg_context(self):
         self.assertEqual(with_body(self, f'<svg></br><script href="{FOREIGN_SCRIPT}">alert(1)</script>'), [HASH_ERROR])
@@ -87,7 +97,10 @@ class HtmlScriptSources(unittest.TestCase):
     """An HTML script reads only its src: an href beside it is ignored by a browser."""
 
     def test_an_html_script_reads_only_its_src(self):
-        self.assertEqual(with_body(self, '<script src="a.js" href="https://evil.example/b.js"></script>'), [])
+        self.assertEqual(
+            with_body(self, '<script src="a.js" href="https://evil.example/b.js"></script>'),
+            fixture.script_file("a.js"),
+        )
 
     def test_an_empty_html_script_with_an_href_needs_no_hash(self):
         self.assertEqual(with_body(self, '<script href="a.js"></script>'), [])

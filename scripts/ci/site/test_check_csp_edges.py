@@ -228,7 +228,9 @@ class ResourceForms(unittest.TestCase):
         self.assertEqual(with_body(self, f'<link rel="PRELOAD" href="{FOREIGN}">'), [FOREIGN_ERROR])
 
     def test_an_svg_script_with_a_source_and_text_needs_no_hash(self):
-        self.assertEqual(with_body(self, '<svg><script href="/a.js">alert(1)</script></svg>'), [])
+        self.assertEqual(
+            with_body(self, '<svg><script href="/a.js">alert(1)</script></svg>'), fixture.script_file("/a.js")
+        )
 
     def test_an_svg_script_with_a_foreign_source_and_text_is_refused(self):
         self.assertEqual(with_body(self, f'<svg><script href="{FOREIGN}">alert(1)</script></svg>'), [FOREIGN_ERROR])
@@ -474,6 +476,14 @@ class KeywordForms(unittest.TestCase):
         policy = f"default-src 'self'; script-src 'self' 'sha256-!!!' 'sha256-{fixture.DIGEST}'; style-src 'self';"
         self.assertEqual(replaced(self, fixture.CSP, policy), ["index.html: policy allows 'sha256-!!!'"])
 
+
+    def test_a_script_src_that_is_a_file_of_this_site_fails(self):
+        page = fixture.page("/", "en", "/", "/es", '<script src="/_astro/evil.js"></script>')
+        errors = fixture.report(self, check_csp, {"index.html": page, "_astro/evil.js": "x"})
+        self.assertEqual(
+            errors,
+            fixture.script_file("/_astro/evil.js"),
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,7 +24,7 @@ class Links(unittest.TestCase):
         self.assertEqual(len(with_link(self, '<a href="/es.html">x</a>')), 1)
 
     def test_missing_image_candidate_fails(self):
-        self.assertEqual(len(with_link(self, '<img srcset="/_astro/a.css 1x, /no.webp 2x">')), 1)
+        self.assertEqual(len(with_link(self, '<img srcset="/_astro/a.B2Fu0zNf.css 1x, /no.webp 2x">')), 1)
 
     def test_missing_social_image_fails(self):
         body = '<meta property="og:image" content="https://glyndor.net/no.webp">'

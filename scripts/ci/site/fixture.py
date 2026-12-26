@@ -4,11 +4,13 @@ import base64
 import hashlib
 import os
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 import pages
 
+PUBLIC = Path(__file__).resolve().parents[3] / "public"
 SITE = "https://glyndor.net"
 SCRIPT = "console.log(1)"
 DIGEST = base64.b64encode(hashlib.sha256(SCRIPT.encode()).digest()).decode()
@@ -35,7 +37,7 @@ def page(path, lang, english, spanish, body="", noindex=False):
         f'<meta http-equiv="content-security-policy" content="{CSP}">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'{head}'
-        '<link rel="stylesheet" href="/_astro/a.css">'
+        '<link rel="stylesheet" href="/_astro/a.B2Fu0zNf.css">'
         "</head><body><h1>Title</h1>"
         f'{body}<a href="/">home</a><script type="module">{SCRIPT}</script></body></html>'
     )
@@ -57,21 +59,45 @@ def _stays_inside(name):
     )
 
 
+def security_txt():
+    """The site's security.txt, with an Expires 200 days from now: the file is current whenever the tests run."""
+    expires = (datetime.now(timezone.utc) + timedelta(days=200)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (
+        "Contact: https://github.com/Glyndor/glyndor.net/security/advisories/new\n"
+        "Policy: https://github.com/Glyndor/.github/blob/main/SECURITY.md\n"
+        "Preferred-Languages: en, es\n"
+        "Canonical: https://glyndor.net/.well-known/security.txt\n"
+        f"Expires: {expires}\n"
+    )
+
+
 def files():
     return {
         "index.html": page("/", "en", "/", "/es"),
         "es.html": page("/es", "es", "/", "/es"),
         "404.html": page("/404", "en", "", "", noindex=True),
         "es/404.html": page("/es/404", "es", "", "", noindex=True),
-        "_astro/a.css": "@view-transition{navigation:auto}.anim-at-60{animation-delay:60ms}",
+        "_astro/a.B2Fu0zNf.css": "@view-transition{navigation:auto}.anim-at-60{animation-delay:60ms}",
         "sitemap-0.xml": sitemap("", "/es"),
-        "_redirects": "/security.txt /.well-known/security.txt 301\n",
+        ".well-known/security.txt": security_txt(),
     }
 
 
+def public_bytes():
+    """The files of the repository's public/, as the build copies them into the site."""
+    paths = sorted(PUBLIC.rglob("*"))
+    return {path.relative_to(PUBLIC).as_posix(): path.read_bytes() for path in paths if path.is_file()}
+
+
+def script_file(source):
+    """The refusal of a script whose source is a file of this site."""
+    return [f"index.html: script {source} is a file of this site; the site ships no script as a file"]
+
+
 def build(test, changes=None):
-    """Write the site to a temporary directory; a None value drops the file."""
+    """Write the site to a temporary directory; a None value drops the file, and bytes are written as they are."""
     content = files()
+    content.update(public_bytes())
     content.update(changes or {})
     # Every name is checked before the first write, so a refused name leaves nothing behind.
     for name in content:
@@ -84,7 +110,10 @@ def build(test, changes=None):
             continue
         target = Path(directory.name, name)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
+        if isinstance(text, bytes):
+            target.write_bytes(text)
+        else:
+            target.write_text(text, encoding="utf-8")
     return Path(directory.name)
 
 

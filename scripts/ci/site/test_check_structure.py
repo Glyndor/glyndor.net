@@ -62,23 +62,23 @@ class Structure(unittest.TestCase):
         )
 
     def test_missing_view_transition_fails(self):
-        errors = fixture.report(self, check_structure, {"_astro/a.css": "body{}"})
+        errors = fixture.report(self, check_structure, {"_astro/a.B2Fu0zNf.css": "body{}"})
         self.assertEqual(errors, ["css: no @view-transition rule"])
 
     def test_view_transition_name_is_not_the_rule(self):
-        errors = fixture.report(self, check_structure, {"_astro/a.css": "@view-transition-name: hero;"})
+        errors = fixture.report(self, check_structure, {"_astro/a.B2Fu0zNf.css": "@view-transition-name: hero;"})
         self.assertEqual(errors, ["css: no @view-transition rule"])
 
     def test_view_transition_rule_passes(self):
-        errors = fixture.report(self, check_structure, {"_astro/a.css": "@view-transition{navigation:auto}"})
+        errors = fixture.report(self, check_structure, {"_astro/a.B2Fu0zNf.css": "@view-transition{navigation:auto}"})
         self.assertEqual(errors, [])
 
     def test_view_transition_rule_with_space_passes(self):
-        errors = fixture.report(self, check_structure, {"_astro/a.css": "@view-transition {navigation:auto}"})
+        errors = fixture.report(self, check_structure, {"_astro/a.B2Fu0zNf.css": "@view-transition {navigation:auto}"})
         self.assertEqual(errors, [])
 
     def test_a_stylesheet_that_is_not_utf8_is_named_and_the_others_are_read(self):
-        dist = fixture.build(self, {"_astro/a.css": "@view-transition-name: hero;"})
+        dist = fixture.build(self, {"_astro/a.B2Fu0zNf.css": "@view-transition-name: hero;"})
         Path(dist, "_astro", "bad.css").write_bytes(b"\xff{}")
         self.assertEqual(
             check_structure.check(dist, pages.load(dist)),
@@ -103,7 +103,7 @@ class Structure(unittest.TestCase):
         return fixture.report(
             self,
             check_structure,
-            {"index.html": fixture.page("/", "en", "/", "/es", body), "_astro/a.css": css},
+            {"index.html": fixture.page("/", "en", "/", "/es", body), "_astro/a.B2Fu0zNf.css": css},
         )
 
     def test_a_class_whose_rule_is_only_in_a_comment_has_no_rule(self):
@@ -127,7 +127,7 @@ class Structure(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "symlink"), "this platform cannot make links")
     def test_a_stylesheet_that_links_outside_the_folder_is_not_read(self):
-        dist = fixture.build(self, {"_astro/a.css": ""})
+        dist = fixture.build(self, {"_astro/a.B2Fu0zNf.css": ""})
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
         target = Path(outside.name, "x.css")
@@ -167,9 +167,85 @@ class Structure(unittest.TestCase):
 
     def test_a_stylesheet_with_a_byte_order_mark_is_read(self):
         dist = fixture.build(self)
-        Path(dist, "_astro", "a.css").write_bytes("\ufeff@view-transition{navigation:auto}".encode("utf-8"))
-        self.assertEqual(check_structure.check(dist, pages.load(dist)), [])
+        Path(dist, "_astro", "a.B2Fu0zNf.css").write_bytes("\ufeff@view-transition{navigation:auto}".encode("utf-8"))
+        self.assertEqual(
+            check_structure.check(dist, pages.load(dist)),
+            ["_astro/a.B2Fu0zNf.css:1:1: non-ASCII character U+FEFF is not allowed"],
+        )
 
+    def test_the_stylesheet_table(self):
+        name = "_astro/evil.B2Fu0zNf.css"
+        cases = {
+            "a string left open before a newline, then a remote url": (
+                'a{content:"x\nb{background:url(https://evil.example/x)}',
+                [f"{name}:2:14: url() is not a form the site writes"],
+            ),
+            "a url in a comment": (
+                "/* url(https://evil.example/x) */a{}",
+                [f"{name}:1:4: url() is not a form the site writes"],
+            ),
+            "URL( in upper case": (
+                "a{background:URL(https://evil.example/x)}",
+                [f"{name}:1:14: url() is not a form the site writes"],
+            ),
+            "u\\72l( with a hex escape": (
+                "a{background:u\\72l(https://evil.example/x)}",
+                [f"{name}:1:15: backslash is not an escape the site writes"],
+            ),
+            "@import after a comment": (
+                '/**/@import "https://evil.example/a.css";',
+                [f"{name}:1:5: @import is not allowed"],
+            ),
+            "url( with a space and a quoted remote address": (
+                'a{background:url( "https://evil.example/x")}',
+                [f"{name}:1:14: url() is not a form the site writes"],
+            ),
+            "url(//evil.example)": (
+                "a{background:url(//evil.example)}",
+                [f"{name}:1:14: url() is not a form the site writes"],
+            ),
+            "url() of a file of _astro that is missing": (
+                "a{background:url(/_astro/missing.woff2)}",
+                [f"{name}:1:14: url() is not a form the site writes"],
+            ),
+            "url() of a file of _astro that exists": ("a{background:url(/_astro/x.B2Fu0zNf.webp)}", []),
+            "behavior: outside scroll-behavior:": (
+                "a{behavior:x}",
+                [f"{name}:1:3: behavior: is not allowed"],
+            ),
+            "a non-ASCII character that the site does not write": (
+                'a{content:"\u00e9"}',
+                [f"{name}:1:12: non-ASCII character U+00E9 is not allowed"],
+            ),
+            "a control character": ("a{}\x01", [f"{name}:1:4: control character U+0001 is not allowed"]),
+            "escapes of punctuation that a class name generator writes": (
+                ".w-\\[50\\%\\]{width:50%}.\\(a\\,b\\#\\!{x:y}",
+                [],
+            ),
+            "u\\rl( spelled with an escape of a letter": (
+                "a{background:u\\rl(https://evil.example/x)}",
+                [f"{name}:1:15: backslash is not an escape the site writes"],
+            ),
+            "a hex escape of a function name": (
+                "a{background:\\75rl(https://evil.example/x)}",
+                [f"{name}:1:14: backslash is not an escape the site writes"],
+            ),
+            "@import spelled with an escape of @": (
+                '\\@import "https://evil.example/a.css";',
+                [f"{name}:1:2: @import is not allowed"],
+            ),
+            "an escape that the site writes": (".md\\:flex{display:flex}", []),
+        }
+        for label, (css, expected) in cases.items():
+            with self.subTest(label):
+                changes = {name: css, "_astro/x.B2Fu0zNf.webp": "x"}
+                self.assertEqual(fixture.report(self, check_structure, changes), expected)
+
+    def test_the_real_stylesheet_passes(self):
+        dist = Path(__file__).resolve().parents[3] / "dist"
+        if not (dist / "_astro").is_dir():
+            self.skipTest("the build is not in the repository")
+        self.assertEqual(check_structure.check(dist, pages.load(dist)), [])
 
 if __name__ == "__main__":
     unittest.main()

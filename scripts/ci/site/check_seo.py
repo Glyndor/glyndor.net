@@ -2,6 +2,7 @@
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
@@ -9,7 +10,17 @@ from pages import SITE, internal_path, resolve
 
 LANGUAGES = {"en", "es", "x-default"}
 PRODUCT = re.compile(r"(?:/projects|/es/proyectos)/([a-z0-9]+(?:-[a-z0-9]+)*)")
-SITEMAP_URL = re.compile(r'<loc>([^<]*)</loc>|href="([^"]*)"')
+# What the sitemaps hold, and nothing else: the urlset of sitemap-0.xml with its xhtml:link alternates, and the
+# sitemapindex of an index. A name written without a namespace, as the fixtures write it, is read as the same name.
+SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
+XHTML = "http://www.w3.org/1999/xhtml"
+URLSET_NAMES = {(SITEMAP, "urlset"), (SITEMAP, "url"), (SITEMAP, "loc"), (XHTML, "link")}
+INDEX_NAMES = {(SITEMAP, "sitemapindex"), (SITEMAP, "sitemap"), (SITEMAP, "loc")}
+URLSET_NAMES |= {("", local) for _, local in URLSET_NAMES if local != "link"}
+INDEX_NAMES |= {("", local) for _, local in INDEX_NAMES}
+LINK_ATTRIBUTES = frozenset({"rel", "hreflang", "href"})
+PREDEFINED_ENTITY = re.compile(r"&(?:amp|lt|gt|quot|apos);")
+DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>'
 ROBOT_NAMES = frozenset(("robots", "googlebot", "bingbot", "googlebot-news", "slurp", "duckduckbot"))
 NOT_INDEXED = frozenset(("noindex", "none"))
 
@@ -151,21 +162,97 @@ def check_sitemap(dist):
     if not files:
         return ["sitemap: no sitemap was built"]
     for file in files:
+        data = file.read_bytes()
         try:
-            text = file.read_text(encoding="utf-8")
+            text = data.decode("utf-8")
         except UnicodeDecodeError:
             errors.append(f"{file.name}: not valid UTF-8")
             continue
-        for found in SITEMAP_URL.finditer(text):
-            location, href = found.groups()
-            if location is not None and not is_canonical_location(location):
-                errors.append(f"{file.name}: <loc> is not this site's canonical address: {location}")
-                continue
-            url = location if location is not None else href
+        # The text is judged before any parser sees it, so that no entity is expanded and no instruction is run.
+        markup = _markup_findings(file.name, text)
+        if markup:
+            errors += markup
+            continue
+        try:
+            root = ET.fromstring(data)
+        except ET.ParseError:
+            errors.append(f"{file.name}: is not well-formed XML")
+            continue
+        names = INDEX_NAMES if file.name == "sitemap-index.xml" else URLSET_NAMES
+        shape, addresses = _shape_findings(file.name, root, names)
+        errors += shape
+        for url in addresses:
             path = internal_path(url, "/")
             if path is None or resolve(dist, path) is None:
                 errors.append(f"{file.name}: {url} is not served")
     return errors
+
+
+def _markup_findings(name, text):
+    """What a sitemap may not hold, judged on its text: a DOCTYPE, an entity, a comment, a CDATA section, any
+    instruction but the XML declaration at the start, and any character reference or entity but the five of XML."""
+    errors = []
+    if re.search(r"<!DOCTYPE", text, re.I):
+        errors.append(f"{name}: a DOCTYPE is not allowed")
+    if re.search(r"<!ENTITY", text, re.I):
+        errors.append(f"{name}: an entity declaration is not allowed")
+    if "<!--" in text:
+        errors.append(f"{name}: a comment is not allowed")
+    if "<![" in text:
+        errors.append(f"{name}: a CDATA section is not allowed")
+    if re.search(r"<!(?!--|\[|doctype|entity)", text, re.I):
+        errors.append(f"{name}: a declaration is not allowed")
+    if text.count("<?") != (1 if text.startswith(DECLARATION) else 0):
+        errors.append(f"{name}: a processing instruction other than the XML declaration is not allowed")
+    if any(not PREDEFINED_ENTITY.match(text, match.start()) for match in re.finditer("&", text)):
+        errors.append(f"{name}: an entity reference other than the five of XML is not allowed")
+    return list(dict.fromkeys(errors))
+
+
+def _shape_findings(name, root, names):
+    """The elements and attributes that the sitemap holds, its addresses, and the ones that are not this site's."""
+    errors, addresses = [], []
+    for element in root.iter():
+        namespace, local = _split(element.tag)
+        if (namespace, local) not in names:
+            errors.append(f"{name}: element {_qname(namespace, local)} is not in the list of the site")
+            continue
+        is_link = (namespace, local) == (XHTML, "link")
+        for key, value in element.attrib.items():
+            key_namespace, key_local = _split(key)
+            if is_link and key_namespace == "" and key_local in LINK_ATTRIBUTES:
+                continue
+            errors.append(f"{name}: attribute {_qname(key_namespace, key_local)} on <{_qname(namespace, local)}> "
+                          "is not in the list of the site")
+        if is_link and element.get("rel") not in (None, "alternate"):
+            errors.append(f"{name}: rel {element.get('rel')} on <xhtml:link> is not in the list of the site")
+        if (namespace, local) in {(SITEMAP, "loc"), ("", "loc")}:
+            addresses += _address(name, "<loc>", element.text or "", errors)
+        if is_link and element.get("href") is not None:
+            addresses += _address(name, "href", element.get("href"), errors)
+    return errors, addresses
+
+
+def _address(name, where, url, errors):
+    if is_canonical_location(url):
+        return [url]
+    errors.append(f"{name}: {where} is not this site's canonical address: {url}")
+    return []
+
+
+def _split(tag):
+    if tag.startswith("{"):
+        namespace, local = tag[1:].split("}", 1)
+        return namespace, local
+    return "", tag
+
+
+def _qname(namespace, local):
+    if namespace == XHTML:
+        return f"xhtml:{local}"
+    if namespace == SITEMAP or namespace == "":
+        return local
+    return f"{{{namespace}}}{local}"
 
 
 def check(dist, built):

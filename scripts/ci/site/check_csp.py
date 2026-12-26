@@ -403,6 +403,8 @@ def check_page(page):
                 errors += analytics_script_findings(page, attrs, block_text(page, attrs))
             else:
                 errors.append(f"{page.name}: {source} is not served by this site")
+        elif source and executable:
+            errors.append(f"{page.name}: script {source} is a file of this site; the site ships no script as a file")
         if source:
             kind = "script" if executable else "style" if stylesheet else None
             forbidden = forbidden_kind(policy, (kind,)) if kind else None

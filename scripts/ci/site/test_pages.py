@@ -32,7 +32,7 @@ class Urls(unittest.TestCase):
         dist = fixture.build(self)
         self.assertEqual(pages.resolve(dist, "/"), dist / "index.html")
         self.assertEqual(pages.resolve(dist, "/es"), dist / "es.html")
-        self.assertEqual(pages.resolve(dist, "/_astro/a.css"), dist / "_astro" / "a.css")
+        self.assertEqual(pages.resolve(dist, "/_astro/a.B2Fu0zNf.css"), dist / "_astro" / "a.B2Fu0zNf.css")
         self.assertIsNone(pages.resolve(dist, "/es.html"))
         self.assertIsNone(pages.resolve(dist, "/es/"))
         self.assertIsNone(pages.resolve(dist, "/missing"))
@@ -64,7 +64,7 @@ class Urls(unittest.TestCase):
     @unittest.skipUnless(hasattr(os, "symlink"), "this platform cannot make links")
     def test_a_link_pointing_inside_the_built_folder_is_served(self):
         dist = guarded_site(self)
-        os.symlink(dist / "_astro" / "a.css", dist / "inside.txt")
+        os.symlink(dist / "_astro" / "a.B2Fu0zNf.css", dist / "inside.txt")
         self.assertEqual(pages.resolve(dist, "/inside.txt"), dist / "inside.txt")
 
     def test_a_page_that_is_not_utf8_is_left_out_and_named(self):
@@ -101,7 +101,7 @@ class Urls(unittest.TestCase):
             pages.resolve(dist, "/_astro/../index.html"),
             pages.resolve(dist, "/index.html"),
         )
-        self.assertEqual(pages.resolve(dist, "/_astro/../_astro/a.css"), dist / "_astro" / "a.css")
+        self.assertEqual(pages.resolve(dist, "/_astro/../_astro/a.B2Fu0zNf.css"), dist / "_astro" / "a.B2Fu0zNf.css")
         self.assertEqual(pages.resolve(dist, "/"), dist / "index.html")
         self.assertEqual(pages.resolve(dist, "/es"), dist / "es.html")
 
