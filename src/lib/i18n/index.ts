@@ -7,6 +7,10 @@ export type Locale = (typeof locales)[number];
 
 export const defaultLocale: Locale = "en";
 
+// Day the privacy page was last updated, as the machine-readable datetime of
+// both pages. Each dictionary writes the same day as visible text.
+export const privacyUpdated = "2026-12-25";
+
 // Names shown in the language switcher. Spanish content targets Colombia but
 // is labelled simply "Español".
 export const localeNames: Record<Locale, string> = {
@@ -38,6 +42,7 @@ const routeSlugs: Record<string, Partial<Record<Locale, string>>> = {
 	projects: { es: "proyectos" },
 	support: { es: "apoyar" },
 	blog: { es: "blog" },
+	privacy: { es: "privacidad" },
 };
 
 function translateSegment(segment: string, locale: Locale): string {

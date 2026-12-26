@@ -43,7 +43,7 @@ export const es: Dictionary = {
 			title: "Infraestructura tuya,",
 			titleAccent: "segura desde el principio.",
 			subtitle:
-				"Glyndor es una familia de herramientas de código abierto para quienes se autoalojan y para empresas que quieren el control sin renunciar a la seguridad. Endurecidas, livianas y construidas según ASVS nivel 3.",
+				"Glyndor es una familia de herramientas de código abierto para quienes se autoalojan y para empresas que quieren el control sin renunciar a la seguridad. Endurecidas, livianas y diseñadas tomando OWASP ASVS como referencia.",
 			primaryCta: "Explorar los proyectos",
 			secondaryCta: "Ver en GitHub",
 		},
@@ -55,7 +55,7 @@ export const es: Dictionary = {
 			identities: [
 				"Infraestructura de código abierto y centrada en seguridad — tuya.",
 				"Autoalojada. Reforzada por defecto.",
-				"Construida a nivel ASVS 3, no solo prometida.",
+				"Diseñada tomando OWASP ASVS como referencia.",
 			],
 			hint: "selecciona un proyecto para inspeccionar",
 		},
@@ -117,11 +117,11 @@ export const es: Dictionary = {
 			metaDescription:
 				"Panel de hosting autoalojado que administra firewall, puertos, SSH, contenedores y túneles WireGuard desde un solo lugar.",
 			summary:
-				"helmly administra el firewall, los puertos, SSH, contenedores y túneles WireGuard desde un solo lugar — una alternativa autoalojada a cPanel/Plesk/Coolify. Hecho con Rust + Next.js, seguro desde el principio y construido según ASVS nivel 3. Funciona en un solo servidor, o controla una flota de agentes por WireGuard y mTLS.",
+				"helmly administra el firewall, los puertos, SSH, contenedores y túneles WireGuard desde un solo lugar — una alternativa autoalojada a cPanel/Plesk/Coolify. Hecho con Rust + Next.js, seguro desde el principio y diseñado tomando OWASP ASVS como referencia. Funciona en un solo servidor, o controla una flota de agentes por WireGuard y mTLS.",
 			features: [
 				"Gestión de firewall, puertos y SSH",
 				"Contenedores y túneles WireGuard",
-				"Seguro desde el principio, ASVS nivel 3",
+				"Seguro desde el principio, con OWASP ASVS como referencia",
 				"Un solo servidor o flota de agentes",
 			],
 			status: "inDevelopment",
@@ -253,6 +253,47 @@ export const es: Dictionary = {
 		cta: "Patrocinar en GitHub",
 		thanks: "Cada aporte cuenta. Gracias.",
 	},
+	privacy: {
+		title: "Privacidad",
+		intro: "Glyndor es un sitio estático. No tiene cuentas, formularios, publicidad ni comentarios, y no usa cookies. Esta página explica qué se mide y quién trata los datos que llegan al sitio.",
+		updated: "Última actualización",
+		updatedDate: "25 de diciembre de 2026",
+		sections: {
+			measure: {
+				heading: "Qué se mide",
+				body: [
+					"El sitio cuenta las visitas con Cloudflare Web Analytics. Por cada visita registra la dirección de la página, de dónde llegó la visita, el país, el tipo de navegador y de dispositivo, y qué tan rápido cargó la página.",
+					"El conteo no usa cookies ni ningún identificador que siga a una persona de un sitio a otro. El script se carga desde static.cloudflareinsights.com y las mediciones se envían a Cloudflare, a cloudflareinsights.com.",
+				],
+			},
+			processors: {
+				heading: "Quién trata los datos",
+				body: [
+					"Cloudflare sirve este sitio y los repositorios de paquetes apt.glyndor.net, rpm.glyndor.net y pacman.glyndor.net. Para entregar cada visita y proteger el servicio, Cloudflare trata la dirección IP y la solicitud de cada visita.",
+				],
+				link: {
+					label: "Política de privacidad de Cloudflare",
+					url: "https://www.cloudflare.com/privacypolicy/",
+				},
+			},
+			javascript: {
+				heading: "Navegadores que no se cuentan",
+				body: [
+					"Un navegador con JavaScript desactivado, o con un bloqueador de contenido, no se cuenta.",
+				],
+			},
+			questions: {
+				heading: "Preguntas",
+				body: [
+					"Las preguntas sobre esta página o sobre los datos que aquí se describen se hacen en la organización de Glyndor en GitHub.",
+				],
+				link: {
+					label: "Glyndor en GitHub",
+					url: "https://github.com/Glyndor",
+				},
+			},
+		},
+	},
 	footer: {
 		tagline: "Seguro, autoalojado, código abierto.",
 		madeWith: "Construido a la vista de todos en GitHub.",
@@ -263,6 +304,7 @@ export const es: Dictionary = {
 		links: {
 			github: "GitHub",
 			documentation: "Documentación",
+			privacy: "Privacidad",
 		},
 		copyright: "Glyndor. Publicado bajo la licencia MIT.",
 	},
