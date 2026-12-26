@@ -117,8 +117,8 @@ class Headers(unittest.TestCase):
             ],
         )
 
-    def test_a_byte_order_mark_at_the_start_is_not_a_finding(self):
-        self.assertEqual(run(self, "\ufeff" + REAL), [])
+    def test_a_byte_order_mark_at_the_start_is_a_finding(self):
+        self.assertEqual(run(self, "\ufeff" + REAL), ["_headers: starts with a byte order mark, which is not allowed"])
 
     def test_a_header_set_twice_in_one_rule_is_a_finding(self):
         text = REAL.replace("\n/*\n", "\n/*\n  Permissions-Policy: camera=()\n", 1)

@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -32,7 +33,7 @@ class Urls(unittest.TestCase):
         dist = fixture.build(self)
         self.assertEqual(pages.resolve(dist, "/"), dist / "index.html")
         self.assertEqual(pages.resolve(dist, "/es"), dist / "es.html")
-        self.assertEqual(pages.resolve(dist, "/_astro/a.css"), dist / "_astro" / "a.css")
+        self.assertEqual(pages.resolve(dist, "/_astro/a.B2Fu0zNf.css"), dist / "_astro" / "a.B2Fu0zNf.css")
         self.assertIsNone(pages.resolve(dist, "/es.html"))
         self.assertIsNone(pages.resolve(dist, "/es/"))
         self.assertIsNone(pages.resolve(dist, "/missing"))
@@ -64,7 +65,7 @@ class Urls(unittest.TestCase):
     @unittest.skipUnless(hasattr(os, "symlink"), "this platform cannot make links")
     def test_a_link_pointing_inside_the_built_folder_is_served(self):
         dist = guarded_site(self)
-        os.symlink(dist / "_astro" / "a.css", dist / "inside.txt")
+        os.symlink(dist / "_astro" / "a.B2Fu0zNf.css", dist / "inside.txt")
         self.assertEqual(pages.resolve(dist, "/inside.txt"), dist / "inside.txt")
 
     def test_a_page_that_is_not_utf8_is_left_out_and_named(self):
@@ -75,13 +76,13 @@ class Urls(unittest.TestCase):
         self.assertIn("es.html", {page.name for page in result})
         self.assertEqual(result.unreadable, ["bad.html: not valid UTF-8"])
 
-    def test_a_page_with_a_byte_order_mark_is_read(self):
+    def test_a_page_with_a_byte_order_mark_is_refused(self):
         dist = fixture.build(self)
         page = Path(dist, "es.html")
         page.write_bytes("\ufeff".encode("utf-8") + page.read_bytes())
         result = pages.load(dist)
-        self.assertIn("es.html", {p.name for p in result})
-        self.assertEqual(result.unreadable, [])
+        self.assertNotIn("es.html", {p.name for p in result})
+        self.assertEqual(result.unreadable, ["es.html: starts with a byte order mark, which is not allowed"])
 
     def test_a_page_that_is_not_utf8_is_one_finding_and_the_run_goes_on(self):
         dist = fixture.build(self, {"index.html": fixture.page("/", "en", "/", "/es", "<h3>x</h3>")})
@@ -101,7 +102,7 @@ class Urls(unittest.TestCase):
             pages.resolve(dist, "/_astro/../index.html"),
             pages.resolve(dist, "/index.html"),
         )
-        self.assertEqual(pages.resolve(dist, "/_astro/../_astro/a.css"), dist / "_astro" / "a.css")
+        self.assertEqual(pages.resolve(dist, "/_astro/../_astro/a.B2Fu0zNf.css"), dist / "_astro" / "a.B2Fu0zNf.css")
         self.assertEqual(pages.resolve(dist, "/"), dist / "index.html")
         self.assertEqual(pages.resolve(dist, "/es"), dist / "es.html")
 
@@ -385,6 +386,27 @@ class Tags(unittest.TestCase):
 
     def test_a_second_doctype_and_a_comment_in_head_do_not_end_it(self):
         self.assertEqual(self.meta_flags('<head><!doctype html><!-- </body> --><meta name="m">'), [True])
+
+    def test_a_page_in_utf16_is_refused(self):
+        dist = fixture.build(self)
+        page = Path(dist, "es.html")
+        page.write_bytes(page.read_text(encoding="utf-8").encode("utf-16-le"))
+        self.assertEqual(pages.load(dist).unreadable, ["es.html: holds a NUL byte, which is not allowed"])
+
+
+class RefusedCharacters(unittest.TestCase):
+    def test_the_set_holds_exactly_what_the_old_expression_matched(self):
+        # The old expression, written as one class of single characters built by chr(), with no range in it.
+        codes = [*range(0x00, 0x09), 0x0B, 0x0C, *range(0x0E, 0x20), *range(0x7F, 0xA0), 0xFEFF, 0xFFFE, 0xFFFF]
+        old = re.compile("[" + "".join(chr(code) for code in codes) + "]")
+        surrogates = range(0xD800, 0xE000)
+        mismatches = [
+            hex(code)
+            for code in range(0x110000)
+            if code not in surrogates
+            and (old.fullmatch(chr(code)) is not None) != (chr(code) in pages.REFUSED_CHARACTERS)
+        ]
+        self.assertEqual(mismatches, [])
 
 
 if __name__ == "__main__":

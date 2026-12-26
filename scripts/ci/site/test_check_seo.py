@@ -207,5 +207,116 @@ class Seo(unittest.TestCase):
         self.assertEqual(fixture.report(self, check_seo, changes), [])
 
 
+    def sitemap_with(self, inject="", after_declaration="", url_attributes=""):
+        """The real shape of sitemap-0.xml, with a piece added before the close, after the declaration, or on a url."""
+        text = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            + after_declaration
+            + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'
+            + f"<url{url_attributes}><loc>https://glyndor.net/</loc>"
+            + '<xhtml:link rel="alternate" hreflang="en" href="https://glyndor.net/"/></url>'
+            + inject
+            + "</urlset>"
+        )
+        dist = fixture.build(self, {"sitemap-0.xml": text})
+        return check_seo.check_sitemap(dist)
+
+    def test_the_real_shape_of_the_sitemaps_passes(self):
+        self.assertEqual(self.sitemap_with(), [])
+        dist = fixture.build(self, {"sitemap-index.xml": (
+            '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            "<sitemap><loc>https://glyndor.net/sitemap-0.xml</loc></sitemap></sitemapindex>")})
+        self.assertEqual(check_seo.check_sitemap(dist), [])
+
+    def test_a_script_in_the_sitemap_is_refused(self):
+        script = '<script xmlns="http://www.w3.org/1999/xhtml">document.title="x"</script>'
+        self.assertEqual(
+            self.sitemap_with(inject=script),
+            ["sitemap-0.xml: element xhtml:script is not in the list of the site"],
+        )
+
+    def test_an_entity_in_the_sitemap_is_refused(self):
+        doctype = '<!DOCTYPE urlset [<!ENTITY s "&#60;script>alert(1)&#60;/script>">]>'
+        self.assertEqual(
+            self.sitemap_with(after_declaration=doctype, inject="&s;"),
+            [
+                "sitemap-0.xml: a DOCTYPE is not allowed",
+                "sitemap-0.xml: an entity declaration is not allowed",
+                "sitemap-0.xml: an entity reference other than the five of XML is not allowed",
+            ],
+        )
+
+    def test_an_xml_stylesheet_instruction_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(after_declaration='<?xml-stylesheet href="https://evil.example/x.xsl"?>'),
+            ["sitemap-0.xml: a processing instruction other than the XML declaration is not allowed"],
+        )
+
+    def test_an_svg_element_in_the_sitemap_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(inject='<svg xmlns="http://www.w3.org/2000/svg"/>'),
+            ["sitemap-0.xml: element {http://www.w3.org/2000/svg}svg is not in the list of the site"],
+        )
+
+    def test_an_extra_attribute_on_a_url_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(url_attributes=' onload="alert(1)"'),
+            ["sitemap-0.xml: attribute onload on <url> is not in the list of the site"],
+        )
+
+    def test_a_cdata_section_in_the_sitemap_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(inject="<![CDATA[<script>alert(1)</script>]]>"),
+            ["sitemap-0.xml: a CDATA section is not allowed"],
+        )
+
+    def test_a_declaration_other_than_the_doctype_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(after_declaration='<!ELEMENT urlset ANY>'),
+            ["sitemap-0.xml: a declaration is not allowed"],
+        )
+
+    def test_a_comment_in_the_sitemap_is_refused(self):
+        self.assertEqual(self.sitemap_with(inject="<!-- x -->"), ["sitemap-0.xml: a comment is not allowed"])
+    def sitemap_bytes(self, data):
+        dist = fixture.build(self, {"sitemap-0.xml": data})
+        return check_seo.check_sitemap(dist)
+
+    def test_a_utf16_sitemap_without_a_byte_order_mark_is_refused(self):
+        text = (
+            '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            '<?xml-stylesheet href="https://evil.example/x.xsl"?></urlset>'
+        )
+        for encoding in ("utf-16-le", "utf-16-be"):
+            with self.subTest(encoding):
+                self.assertEqual(
+                    self.sitemap_bytes(text.encode(encoding)),
+                    ["sitemap-0.xml: holds a NUL byte, which is not allowed"],
+                )
+
+    def test_a_utf16_sitemap_with_a_byte_order_mark_is_refused(self):
+        text = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+        self.assertEqual(
+            self.sitemap_bytes(text.encode("utf-16")),
+            ["sitemap-0.xml: starts with a byte order mark, which is not allowed"],
+        )
+
+    def test_a_nul_in_the_middle_of_a_sitemap_is_refused(self):
+        self.assertEqual(
+            self.sitemap_with(inject="<url><loc>https://glyndor.net/\x00es</loc></url>"),
+            ["sitemap-0.xml: holds a NUL byte, which is not allowed"],
+        )
+
+    def test_another_xml_declaration_is_refused(self):
+        text = (
+            '<?xml version="1.0" encoding="ISO-8859-1"?>'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'
+        )
+        self.assertEqual(
+            self.sitemap_bytes(text.encode("utf-8")),
+            ["sitemap-0.xml: the XML declaration is not the one of the site"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
