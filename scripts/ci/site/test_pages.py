@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -391,6 +392,21 @@ class Tags(unittest.TestCase):
         page = Path(dist, "es.html")
         page.write_bytes(page.read_text(encoding="utf-8").encode("utf-16-le"))
         self.assertEqual(pages.load(dist).unreadable, ["es.html: holds a NUL byte, which is not allowed"])
+
+
+class RefusedCharacters(unittest.TestCase):
+    def test_the_set_holds_exactly_what_the_old_expression_matched(self):
+        # The old expression, written as one class of single characters built by chr(), with no range in it.
+        codes = [*range(0x00, 0x09), 0x0B, 0x0C, *range(0x0E, 0x20), *range(0x7F, 0xA0), 0xFEFF, 0xFFFE, 0xFFFF]
+        old = re.compile("[" + "".join(chr(code) for code in codes) + "]")
+        surrogates = range(0xD800, 0xE000)
+        mismatches = [
+            hex(code)
+            for code in range(0x110000)
+            if code not in surrogates
+            and (old.fullmatch(chr(code)) is not None) != (chr(code) in pages.REFUSED_CHARACTERS)
+        ]
+        self.assertEqual(mismatches, [])
 
 
 if __name__ == "__main__":
