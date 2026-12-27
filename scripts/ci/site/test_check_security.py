@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import check_security
@@ -72,15 +72,22 @@ ROWS = {
 
 
 class Security(unittest.TestCase):
-    def check(self, lines):
+    def check(self, lines, now=NOW):
         dist = fixture.build(self, {PATH: "\n".join(lines) + "\n"})
-        return check_security.check(dist, pages.load(dist), NOW)
+        return check_security.check(dist, pages.load(dist), now)
 
     def test_the_site_file_in_the_repository_passes(self):
         dist = Path(__file__).resolve().parents[3] / "dist"
         if not (dist / PATH).is_file():
             self.skipTest("the build is not in the repository")
-        self.assertEqual(check_security.check(dist, pages.load(dist), NOW), [])
+        # The build writes its own date, so a fixed one would age.
+        self.assertEqual(check_security.check(dist, pages.load(dist), datetime.now(timezone.utc)), [])
+
+    def test_an_expires_a_year_after_the_build_depends_on_the_day_checked(self):
+        expires = (NOW + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lines = [*BASE[:4], f"Expires: {expires}"]
+        self.assertEqual(self.check(lines, NOW), [])
+        self.assertEqual(self.check(lines, NOW - timedelta(days=1)), [f"{PATH}: Expires is more than a year away"])
 
     def test_the_table_of_variants(self):
         for label, (lines, expected) in ROWS.items():
