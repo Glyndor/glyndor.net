@@ -2,11 +2,26 @@
 
 import base64
 import hashlib
+import json
 import re
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 
 import pages
+from references import (
+    ASCII_SPACES,
+    FALLBACKS,
+    effective,
+    fetch_allowed,
+    form_findings,
+    forbidden_kind,
+    is_data_url,
+    is_javascript_url,
+    is_stylesheet,
+    resource_references,
+    served_by_this_site,
+)
+from inline_scripts import DIGESTS
 
 BANNED = ("'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'")
 WILDCARDS = {"*"}
@@ -17,14 +32,6 @@ LOCAL_SCHEMES = ("data", "blob", "filesystem")
 # Passive directives: the content is an image, a font or media, not code. Local schemes are allowed
 # only here, because the build inlines small images and fonts as data: URLs, which are the page's own bytes.
 PASSIVE_DIRECTIVES = ("img-src", "font-src", "media-src")
-# The directive a browser uses for each kind of source, most specific first.
-FALLBACKS = {
-    "script-elem": ("script-src-elem", "script-src", "default-src"),
-    "script-attr": ("script-src-attr", "script-src", "default-src"),
-    "style-elem": ("style-src-elem", "style-src", "default-src"),
-    "style-attr": ("style-src-attr", "style-src", "default-src"),
-    "connect": ("connect-src", "default-src"),
-}
 # Directives, other than the -src family, whose value is a list of sources.
 SOURCE_LIST_DIRECTIVES = ("form-action", "base-uri", "frame-ancestors")
 # Script types a browser runs or processes; any other type is data.
@@ -53,15 +60,23 @@ EXECUTABLE_TYPES = (
 # The attributes that navigate or submit, and the ones only some elements use.
 URL_ATTRIBUTES = ("href", "action", "formaction", "xlink:href")
 ELEMENT_URLS = {"iframe": "src", "frame": "src", "embed": "src", "object": "data"}
-CONTROL = "".join(chr(code) for code in range(0x21))
+# The attributes that give a script its file: src, and href or xlink:href, which an SVG script reads.
+SCRIPT_SOURCES = ("src", "href", "xlink:href")
+# The quoted sources a policy may name. Any other quoted word changes what a browser loads, so it is refused.
+ACCEPTED_KEYWORDS = ("'self'", "'none'", "'report-sample'")
+HASH_SOURCE = re.compile(r"'(?:sha256|sha384|sha512)-[A-Za-z0-9+/_-]+=*'", re.IGNORECASE)
 ASCII_WHITESPACE = re.compile(r"[ \t\n\f\r]+")
-ASCII_SPACES = " \t\n\f\r"
 # The analytics script and its report address. A copy of src/lib/analytics/index.ts on purpose:
 # a change is made in both places.
 ANALYTICS_ORIGIN = "https://static.cloudflareinsights.com"
 ANALYTICS_SCRIPT = f"{ANALYTICS_ORIGIN}/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+# The digest is the sha512 of the bytes the pinned path serves, in base64.
+# To change the version, hash the new file with `openssl dgst -sha512 -binary <file> | openssl base64 -A`
+# and load the page: the browser console refuses the script when the digest is wrong.
 ANALYTICS_INTEGRITY = "sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw=="
 ANALYTICS_ENDPOINT = "https://cloudflareinsights.com"
+# The site token of the analytics account. A copy of src/lib/analytics/index.ts on purpose.
+ANALYTICS_TOKEN = "8280696320e54e7995d869b212fcd8ff"
 
 
 def pairs(policy):
@@ -89,13 +104,6 @@ def directives(policy):
         parsed.setdefault(name, value)
     return parsed
 
-
-def effective(policy, kind):
-    """The source list a browser checks for one kind of element or attribute (CSP3 fallback)."""
-    for name in FALLBACKS[kind]:
-        if name in policy:
-            return policy[name]
-    return []
 
 
 def any_host(value):
@@ -191,9 +199,25 @@ def analytics_origin(reference):
     return f"{parts.scheme}://{parts.netloc}".lower() == ANALYTICS_ORIGIN
 
 
-def is_analytics_script(tag, attrs):
+def script_sources(attrs, svg):
+    """The source attributes a script element carries: a browser reads its file from one of them.
+
+    An HTML script reads its file from src alone, as a browser ignores an href on it. An SVG script
+    reads href and xlink:href as well.
+    """
+    names = SCRIPT_SOURCES if svg else ("src",)
+    return [name for name in names if name in attrs]
+
+
+def script_source(attrs, svg):
+    """The address a script loads, from its one source attribute; "" when it has none or several."""
+    names = script_sources(attrs, svg)
+    return attrs[names[0]] if len(names) == 1 else ""
+
+
+def is_analytics_script(tag, attrs, svg):
     """Whether an element is a script that loads from the analytics origin and runs."""
-    return tag == "script" and attrs.get("type") != "application/ld+json" and analytics_origin(attrs.get("src", ""))
+    return tag == "script" and attrs.get("type") != "application/ld+json" and analytics_origin(script_source(attrs, svg))
 
 
 def block_text(page, attrs):
@@ -204,9 +228,10 @@ def block_text(page, attrs):
 def analytics_script_findings(page, attrs, text):
     """The findings for a script on the analytics origin: its path, integrity, crossorigin and text."""
     errors = []
-    if attrs["src"] != ANALYTICS_SCRIPT:
+    source = script_source(attrs, page.in_svg(attrs))
+    if source != ANALYTICS_SCRIPT:
         # The same path under another spelling, such as an upper-case host or a query, is another address.
-        same_path = urlsplit(attrs["src"]).path == urlsplit(ANALYTICS_SCRIPT).path
+        same_path = urlsplit(source).path == urlsplit(ANALYTICS_SCRIPT).path
         errors.append(f"{page.name}: the analytics script has another {'address' if same_path else 'path'}")
     if "integrity" not in attrs:
         errors.append(f"{page.name}: the analytics script has no integrity")
@@ -214,6 +239,8 @@ def analytics_script_findings(page, attrs, text):
         errors.append(f"{page.name}: the analytics script has another integrity")
     if attrs.get("crossorigin", "").lower() != "anonymous":
         errors.append(f'{page.name}: the analytics script has no crossorigin="anonymous"')
+    if attrs.get("data-cf-beacon", "") != json.dumps({"token": ANALYTICS_TOKEN}, separators=(",", ":")):
+        errors.append(f"{page.name}: the analytics script carries another token")
     if text:
         errors.append(f"{page.name}: the analytics script holds text")
     return errors
@@ -229,23 +256,52 @@ def analytics_policy_findings(page, policy):
     return errors
 
 
-def served_by_this_site(reference, base):
-    """Whether a reference points at a file this site serves.
 
-    A reference with a scheme or a host is another origin. A relative
-    reference is resolved against the folder of the page, and it is this
-    site when the result stays on the site's host.
-    """
-    # A browser drops tabs and line breaks from a URL and reads a backslash as a slash.
-    cleaned = re.sub(r"[\t\n\r]", "", reference).strip(CONTROL).replace("\\", "/")
-    try:
-        parts = urlsplit(cleaned)
-        if parts.scheme or parts.netloc:
-            return False
-        return urlsplit(urljoin(pages.SITE + base, cleaned)).netloc == pages.SITE_HOST
-    except ValueError:
-        # A reference that does not parse, such as a broken IPv6 host, is not this site.
-        return False
+
+
+
+
+
+def refresh_target(content):
+    """The address a meta refresh goes to, after its delay and an optional url=; "" when it names none."""
+    match = re.match(
+        r"[\t\n\f\r ]*[0-9.]*[\t\n\f\r ]*[;,]?[\t\n\f\r ]*(?:url[\t\n\f\r ]*=[\t\n\f\r ]*)?(.*)",
+        content,
+        re.IGNORECASE | re.DOTALL,
+    )
+    return match.group(1).strip(ASCII_SPACES + "'\"")
+
+
+
+
+
+
+def resource_findings(page, policy, tag, attrs):
+    """The findings for the addresses an element fetches, and for a meta refresh to another address."""
+    errors = []
+    if tag == "meta" and attrs.get("http-equiv", "").lower() == "refresh":
+        target = refresh_target(attrs.get("content", ""))
+        if target and not served_by_this_site(target, page.base):
+            errors.append(f"{page.name}: meta refresh to {target} is not served by this site")
+    if tag == "form" and not attrs.get("action"):
+        # A form with no action posts to the page itself, which the host's form-action 'none' blocks too.
+        errors += form_findings(page, policy, page.url)
+    for reference, kinds in resource_references(tag, attrs):
+        if "form-action" in kinds:
+            errors += form_findings(page, policy, reference)
+            continue
+        if is_data_url(reference):
+            if not fetch_allowed(page, policy, reference, kinds):
+                errors.append(f"{page.name}: {reference} is not served by this site")
+            continue
+        if not served_by_this_site(reference, page.base):
+            errors.append(f"{page.name}: {reference} is not served by this site")
+            continue
+        kind = forbidden_kind(policy, kinds)
+        if kind:
+            errors.append(f"{page.name}: {reference} is not allowed by {FALLBACKS[kind][0]}")
+    # One element that names the same address twice, as a rel with two relations does, gives one finding.
+    return list(dict.fromkeys(errors))
 
 
 def repeated(policy):
@@ -258,13 +314,6 @@ def runs(attrs):
     return kind in EXECUTABLE_TYPES
 
 
-def is_stylesheet(attrs):
-    return "stylesheet" in re.split(r"[\t\n\f\r ]+", attrs.get("rel", "").lower())
-
-
-def is_javascript_url(value):
-    cleaned = value.replace("\t", "").replace("\n", "").replace("\r", "")
-    return cleaned.lstrip(CONTROL).lower().startswith("javascript:")
 
 
 def digest(text, algorithm="sha256"):
@@ -273,9 +322,22 @@ def digest(text, algorithm="sha256"):
     return f"'{algorithm}-{encoded}'"
 
 
+def normal_hash(value):
+    """A source with its algorithm name in lower case: CSP3 reads the name without regard to case, the digest exactly."""
+    name, dash, digest_part = value.partition("-")
+    return name.lower() + dash + digest_part
+
+
 def digests(text):
     """Every hash source of every algorithm CSP3 allows for this text."""
     return [digest(text, algorithm) for algorithm in ("sha256", "sha384", "sha512")]
+
+
+def unknown_keyword(value):
+    """Whether a quoted source is one the policy may not name; a banned word is reported by BANNED."""
+    if not value.startswith("'") or value.lower() in ACCEPTED_KEYWORDS + BANNED:
+        return False
+    return HASH_SOURCE.fullmatch(value) is None
 
 
 def check_policy(page):
@@ -304,10 +366,23 @@ def check_policy(page):
         if takes_sources(n):
             errors += origin_findings(page, n, policy[n])
             errors += foreign_host_findings(page, n, policy[n])
+    errors += [f"{page.name}: policy names {n}, which the site does not use" for n in REPORTING if n in policy]
+    # A keyword is judged only where the directive takes a source list: the names of trusted-types are not sources.
+    errors += [
+        f"{page.name}: policy allows {value}"
+        for name, values in policy.items()
+        if takes_sources(name)
+        for value in values
+        if unknown_keyword(value)
+    ]
     return policy, index, errors
 
 
-def check_page(page):
+STYLESHEET = re.compile(r"/_astro/[A-Za-z0-9._-]+\.css")
+REPORTING = ("report-uri", "report-to")
+
+
+def check_page(page, scripts):
     policy, position, errors = check_policy(page)
     errors += [f"{page.name}: {tag} repeats the attribute {name}" for tag, name in page.repeated_attributes]
     # A base element moves where every relative reference of the page resolves;
@@ -317,6 +392,7 @@ def check_page(page):
     if policy is None:
         return errors
     for index, (tag, attrs) in enumerate(page.tags):
+        svg = page.in_svg(attrs)
         errors += [f"{page.name}: {tag} has {name}=" for name in attrs if name.startswith("on") or name == "style"]
         urls = [attrs.get(name, "") for name in URL_ATTRIBUTES]
         if tag in ELEMENT_URLS:
@@ -325,32 +401,58 @@ def check_page(page):
             errors.append(f"{page.name}: javascript: link")
         executable = tag == "script" and attrs.get("type") != "application/ld+json"
         stylesheet = tag == "style" or (tag == "link" and is_stylesheet(attrs))
-        source = attrs.get("src") if executable else attrs.get("href") if stylesheet else None
+        if executable and len(script_sources(attrs, svg)) > 1:
+            errors.append(f"{page.name}: script has more than one of src, href and xlink:href")
+        source = script_source(attrs, svg) if executable else attrs.get("href") if stylesheet else None
+        if stylesheet and source and served_by_this_site(source, page.base) and not STYLESHEET.fullmatch(source):
+            errors.append(f"{page.name}: stylesheet {source} is not a .css file of _astro")
         if source and not served_by_this_site(source, page.base):
-            if is_analytics_script(tag, attrs):
+            if is_analytics_script(tag, attrs, svg):
                 errors += analytics_script_findings(page, attrs, block_text(page, attrs))
             else:
                 errors.append(f"{page.name}: {source} is not served by this site")
+        elif source and executable:
+            errors.append(f"{page.name}: script {source} is a file of this site; the site ships no script as a file")
+        if source:
+            kind = "script" if executable else "style" if stylesheet else None
+            forbidden = forbidden_kind(policy, (kind,)) if kind else None
+            if forbidden:
+                errors.append(f"{page.name}: {source} is not allowed by {FALLBACKS[forbidden][0]}")
+        errors += resource_findings(page, policy, tag, attrs)
         if (executable or stylesheet) and index < position:
             errors.append(f"{page.name}: {tag} comes before the policy")
-    analytics = [attrs for tag, attrs in page.tags if is_analytics_script(tag, attrs)]
+    analytics = [attrs for tag, attrs in page.tags if is_analytics_script(tag, attrs, page.in_svg(attrs))]
     if len(analytics) > 1:
         errors.append(f"{page.name}: {len(analytics)} analytics scripts, expected 1")
-    if any(attrs["src"] == ANALYTICS_SCRIPT for attrs in analytics):
+    if any(script_source(attrs, page.in_svg(attrs)) == ANALYTICS_SCRIPT for attrs in analytics):
         errors += analytics_policy_findings(page, policy)
     opened = sum(1 for tag, _ in page.tags if tag in ("script", "style"))
     if opened != len(page.blocks) or any(tag in ("script", "style") for tag in page.startend):
         errors.append(f"{page.name}: a script or style element is not closed")
     for tag, attrs, text in page.blocks:
-        if tag == "script" and (not runs(attrs) or "src" in attrs):
+        # A script that names a file runs that file, not its text. HTML reads only src, so the text beside an href
+        # still runs and keeps its hash check. With no text there is nothing to run, whichever attribute it carries.
+        named = script_sources(attrs, page.in_svg(attrs)) or (not text and script_sources(attrs, True))
+        if tag == "script" and (not runs(attrs) or named):
             continue
-        if not any(source in effective(policy, f"{tag}-elem") for source in digests(text)):
+        listed = [normal_hash(value) for value in effective(policy, f"{tag}-elem")]
+        if not any(normal_hash(source) in listed for source in digests(text)):
             errors.append(f"{page.name}: inline {tag} without a hash in the policy")
+        elif tag == "script" and text and digest(text)[1:-1] not in scripts:
+            errors.append(
+                f"{page.name}: inline script {digest(text)[1:-1]} is not one of the scripts of the site; "
+                "a script of the site changed, and its digest has to be looked at and put in the list"
+            )
     return errors
 
 
-def check(dist, built):
-    errors = [error for page in built for error in check_page(page)]
+def check(dist, built, scripts=DIGESTS):
+    errors = [error for page in built for error in check_page(page, scripts)]
+    used = {digest(text)[1:-1] for page in built for tag, attrs, text in page.blocks if tag == "script" and text}
+    errors += [
+        f"inline_scripts.py: {entry} is used by no page of the site; remove it from the list"
+        for entry in sorted(set(scripts) - used)
+    ]
     for script in sorted(Path(dist).rglob("*.js")):
         text, problem = pages.read_text(Path(dist), script)
         if problem:

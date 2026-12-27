@@ -252,6 +252,47 @@ export const en = {
 		cta: "Sponsor on GitHub",
 		thanks: "Every contribution counts. Thank you.",
 	},
+	privacy: {
+		title: "Privacy",
+		intro: "Glyndor is a static site. It has no accounts, forms, advertising or comments, and it sets no cookies. This page says what is measured and who processes the data that reaches the site.",
+		updated: "Last updated",
+		updatedDate: "2026-12-25",
+		sections: {
+			measure: {
+				heading: "What is measured",
+				body: [
+					"The site counts visits with Cloudflare Web Analytics. For each visit it records the address of the page, where the visit came from, the country, the type of browser and device, and how fast the page loaded.",
+					"The count uses no cookies and no identifier that follows a person from one site to another. The script is loaded from static.cloudflareinsights.com, and the measurements are sent to Cloudflare, at cloudflareinsights.com.",
+				],
+			},
+			processors: {
+				heading: "Who processes the data",
+				body: [
+					"Cloudflare serves this site and the package channels apt.glyndor.net, rpm.glyndor.net and pacman.glyndor.net. To deliver each visit and protect the service, Cloudflare processes the IP address and the request of every visit.",
+				],
+				link: {
+					label: "Cloudflare privacy policy",
+					url: "https://www.cloudflare.com/privacypolicy/",
+				},
+			},
+			javascript: {
+				heading: "Browsers that are not counted",
+				body: [
+					"A browser with JavaScript turned off, or with a content blocker, is not counted.",
+				],
+			},
+			questions: {
+				heading: "Questions",
+				body: [
+					"Ask questions about this page or the data described here on the Glyndor organization on GitHub.",
+				],
+				link: {
+					label: "Glyndor on GitHub",
+					url: "https://github.com/Glyndor",
+				},
+			},
+		},
+	},
 	footer: {
 		tagline: "Secure, self-hosted, open source.",
 		madeWith: "Built in the open on GitHub.",
@@ -262,6 +303,7 @@ export const en = {
 		links: {
 			github: "GitHub",
 			documentation: "Documentation",
+			privacy: "Privacy",
 		},
 		copyright: "Glyndor. Released under the MIT license.",
 	},

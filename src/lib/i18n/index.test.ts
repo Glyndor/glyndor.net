@@ -43,6 +43,8 @@ const pages: [string, string, string, string][] = [
 	],
 	["/404.html", "/404", "/404", "/es/404"],
 	["/es/404.html", "/404", "/404", "/es/404"],
+	["/privacy.html", "/privacy", "/privacy", "/es/privacidad"],
+	["/es/privacidad.html", "/privacy", "/privacy", "/es/privacidad"],
 ];
 
 describe("stripLocale and localizePath on every page shape", () => {
