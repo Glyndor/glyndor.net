@@ -64,7 +64,7 @@
 # with no open proposal, 3 when the proposal qualifies, 6 for one withdrawn, and 14 at most
 # for MAX_OPEN unfit ones. The job has 10 minutes; 150 s of them are kept for the checkout,
 # the token and the two scripts, so the calls may take 450 s: (N + 16) * 15 <= 450, that is
-# N <= MAX_REPOS = 14. The 6 repositories today take (6 + 16) * 15 = 330 s at the worst.
+# N <= MAX_REPOS = 14. The 7 repositories today take (7 + 16) * 15 = 345 s at the worst.
 set -euo pipefail
 
 # The job's constants: the workflow passes FILE, REPO and the run's numbers; the script

@@ -6,6 +6,7 @@ One path per line, as dist/ holds it. A change of the site's pages is a change o
 PAGES = frozenset(
     {
         "404.html",
+        "architecture.html",
         "blog/2.html",
         "blog/3.html",
         "blog/4.html",
@@ -54,6 +55,7 @@ PAGES = frozenset(
         "blog.html",
         "es/404.html",
         "es/apoyar.html",
+        "es/arquitectura.html",
         "es/blog/2.html",
         "es/blog/3.html",
         "es/blog/4.html",
@@ -106,6 +108,7 @@ PAGES = frozenset(
         "es/proyectos/epistle.html",
         "es/proyectos/helmly-agent.html",
         "es/proyectos/helmly.html",
+        "es/proyectos/podman.html",
         "es/proyectos/podup.html",
         "es/proyectos.html",
         "es.html",
@@ -116,6 +119,7 @@ PAGES = frozenset(
         "projects/epistle.html",
         "projects/helmly-agent.html",
         "projects/helmly.html",
+        "projects/podman.html",
         "projects/podup.html",
         "projects.html",
         "support.html",

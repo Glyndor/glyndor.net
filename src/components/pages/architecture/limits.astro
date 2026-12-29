@@ -1,0 +1,18 @@
+---
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { limits } = getDictionary(locale).architecture;
+---
+
+<section aria-labelledby="limits-title" class="mt-12 border-l-2 border-signal-amber bg-card/50 px-3 py-3">
+	<h2 id="limits-title" class="text-balance text-lg font-semibold text-signal-amber sm:text-xl">{limits.title}</h2>
+	<ul class="mt-2 max-w-2xl space-y-2 text-muted-foreground">
+		{limits.items.map((item) => <li class="text-pretty">{item}</li>)}
+	</ul>
+</section>

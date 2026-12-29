@@ -1,0 +1,35 @@
+---
+import CopyButton from "@/components/copy-button/index.astro";
+
+interface Props {
+	items: readonly { label: string; commands?: string[]; fileLine?: string }[];
+	// The word before the command in the name of a copy button.
+	copy: string;
+}
+
+const { items, copy } = Astro.props;
+---
+
+<ol class="mt-4 list-decimal space-y-4 pl-6 marker:text-muted-foreground">
+	{
+		items.map((step) => (
+			<li class="reveal min-w-0">
+				<p class="text-foreground">{step.label}</p>
+				{step.commands?.map((command) => (
+					<div class="mt-2 flex items-center gap-2 border border-border-strong bg-card/50 px-3 py-2">
+						<pre lang="en" class="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-xs leading-5 text-foreground"><code>{command}</code></pre>
+						<CopyButton text={command} label={`${copy}: ${command}`} />
+					</div>
+				))}
+				{step.fileLine && (
+					<div class="mt-2 border border-border-strong bg-card/50">
+						<p lang="en" class="border-b border-border-strong px-3 py-1.5 text-xs text-muted-foreground">
+							compose.yaml
+						</p>
+						<pre lang="en" class="whitespace-pre-wrap wrap-anywhere px-3 py-2 text-xs leading-5 text-foreground"><code>{step.fileLine}</code></pre>
+					</div>
+				)}
+			</li>
+		))
+	}
+</ol>

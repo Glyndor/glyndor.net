@@ -1,8 +1,8 @@
 ---
+import TerminalDemo from "@/components/terminal-demo/index.astro";
+import ProjectsTree from "./projects-tree.astro";
 import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
-import { getVersion } from "@/lib/versions";
-import { cn } from "@/lib/utils";
 
 interface Props {
 	locale: Locale;
@@ -13,62 +13,46 @@ const t = getDictionary(locale);
 
 const prompt = "guest@glyndor:~$";
 
-const dotClass = (status: string) =>
-	status === "released"
-		? "text-signal-green dot-pulse"
-		: status === "comingSoon"
-			? "text-accent"
-			: "text-signal-amber";
-
-// Release tags come from src/data/versions.json (kept fresh by version-bump
-// CI), keyed by "<owner>/<repo>" -- same source project/index.astro reads.
-const versionFor = (repo: string) => getVersion(repo.replace("https://github.com/", ""));
-
-const podup = t.projects.podup;
-const helmly = t.projects.helmly;
-const epistle = t.projects.epistle;
-const authcore = t.projects.authcore;
-
-const projectRow = (
-	c: string,
-	slug: string,
-	project: { tagline: string; status: (typeof podup)["status"]; repo: string },
-) => ({
-	c,
-	name: `${slug}/`,
-	href: localizePath(`/projects/${slug}`, locale),
-	desc: project.tagline,
-	component: false,
-	status: t.statuses[project.status],
-	version: versionFor(project.repo),
-	dot: dotClass(project.status),
-});
-
-const componentRow = (
-	c: string,
-	slug: string,
-	desc: string,
-	component: { status?: (typeof podup)["status"]; repo: string },
-) => ({
-	c,
-	name: slug,
-	href: localizePath(`/projects/${slug}`, locale),
-	desc,
-	component: true,
-	status: component.status ? t.statuses[component.status] : undefined,
-	version: component.status ? versionFor(component.repo) : null,
-	dot: component.status ? dotClass(component.status) : undefined,
-});
-
-// Precomputed `tree ./projects` rows.
-const tree = [
-	projectRow("├──", "podup", podup),
-	projectRow("├──", "helmly", helmly),
-	componentRow("│   └──", "helmly-agent", t.home.tree.helmlyAgent, helmly.components[0]),
-	projectRow("├──", "epistle", epistle),
-	componentRow("│   └──", "epistle-panel", t.home.tree.epistlePanel, epistle.components[0]),
-	projectRow("└──", "authcore", authcore),
+const composeFile = [
+	{ text: "services:" },
+	{ text: "  web:" },
+	{ text: "    image: docker.io/library/nginx:latest", mark: 4 },
+	{ text: "    ports:" },
+	{ text: '      - "8080:80"', mark: 3 },
+	{ text: "    environment:" },
+	{ text: "      API_TOKEN: s3cr3t", mark: 2 },
+	{ text: "    privileged: true", mark: 1 },
 ];
+
+// Lines picked from the output of `podup audit`; the page says how many are left out.
+const auditOutput = [
+	{ text: "SERVICE SEVERITY", tone: "muted" as const },
+	{ text: "web     critical", tone: "danger" as const },
+	{ mark: 1, text: "web: privileged: privileged: true grants extended host privileges" },
+	{ mark: 2, text: "web: secret_in_environment: environment: API_TOKEN is set in compose; move it to secrets:" },
+	{ mark: 3, text: "web: port_published_on_all_interfaces: port 8080 is published on every interface; bind to 127.0.0.1 (or another host IP) to keep it off the network" },
+	{ mark: 4, text: "web: unpinned_image: image: docker.io/library/nginx:latest pins to :latest, which moves under you" },
+];
+
+const sendRequest = `POST /api/v1/send
+Authorization: Bearer $KEY
+Content-Type: application/json
+
+{
+  "from": "billing@example.org",
+  "to": ["customer@example.net"],
+  "subject": "Your receipt",
+  "text": "Thank you."
+}`;
+
+const sendAnswer = `{
+  "queued": "<id>",
+  "message_id": "<...@example.org>",
+  "class": "personal"
+}`;
+
+const toLines = (block: string) => block.split("\n").map((text) => ({ text }));
+const copyOf = (text: string, name = text) => ({ text, name: `${t.home.copy}: ${name}` });
 
 const banner = ` ██████╗ ██╗  ██╗   ██╗███╗   ██╗██████╗  ██████╗ ██████╗
 ██╔════╝ ██║  ╚██╗ ██╔╝████╗  ██║██╔══██╗██╔═══██╗██╔══██╗
@@ -78,45 +62,74 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
  ╚═════╝ ╚══════╝╚═╝   ╚═╝  ╚═══╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝`;
 ---
 
-<div class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
+<div class="w-full px-4 py-8 text-sm leading-relaxed sm:px-8 sm:py-10 lg:px-16 xl:px-24 sm:text-[15px]">
 	<!-- ASCII banner -->
-	<h1 class="sr-only">Glyndor</h1>
-	<div class="rise">
+	<div>
 		<pre aria-hidden="true" class="ascii">{banner}</pre>
 	</div>
-	<p class="rise anim-at-60 mt-3 text-muted-foreground">
+	<p class="mt-3 text-muted-foreground">
 		<span class="text-muted-foreground">//</span>
 		<span class="ml-2">{t.footer.tagline}</span>
 	</p>
+
+	<!-- hero -->
+	<div class="mt-8">
+		<h1 class="max-w-4xl text-balance text-2xl font-semibold leading-tight text-foreground sm:text-3xl">
+			{t.home.hero.title}
+		</h1>
+		<p class="mt-4 max-w-2xl text-pretty text-muted-foreground">{t.home.hero.lead}</p>
+		<div class="mt-6 flex flex-wrap gap-3">
+			<a
+				href={`${localizePath("/projects/podup", locale)}#install`}
+				class="cursor-pointer select-none border border-accent bg-accent px-4 py-2 font-semibold text-accent-foreground transition-colors hover:bg-background hover:text-accent active:bg-accent-soft"
+			>
+				{t.home.hero.primaryCta}
+			</a>
+			<a
+				href={localizePath("/projects/epistle", locale)}
+				class="cursor-pointer select-none border border-muted-foreground px-4 py-2 text-foreground transition-colors hover:border-accent hover:text-accent active:bg-accent-soft"
+			>
+				{t.home.hero.secondaryCta}
+			</a>
+		</div>
+	</div>
 
 	<!-- session -->
 	<div class="mt-12 space-y-2">
 		<!-- whoami -->
 		<p>
 			<span class="text-accent">{prompt}</span>
-			<span class="type type-6 anim-at-150 ml-2 text-foreground">whoami</span
+			<span class="ml-2 text-foreground">whoami</span
 			>
 		</p>
-		<p class="stream anim-at-500 pb-4 text-foreground/90 glow-text">
-			<span class="sr-only">{t.home.console.identities[0]}</span>
-			<span
-				id="whoami-output"
-				aria-hidden="true"
-				data-phrases={JSON.stringify(t.home.console.identities)}
-				>{t.home.console.identities[0]}</span
-			><span class="cursor-blink" aria-hidden="true"></span>
+		<!-- The phrase is laid out invisibly in the same cell, so typing never moves what follows. -->
+		<p class="grid pb-4 text-foreground/90 glow-text">
+			<span aria-hidden="true" class="invisible col-start-1 row-start-1 select-none">
+				{t.home.console.identity}<span class="-mr-[0.55em] inline-block w-[0.55em]" />
+			</span>
+			<span class="col-start-1 row-start-1">
+				<span class="sr-only">{t.home.console.identity}</span>
+				<span id="whoami-output" aria-hidden="true">{t.home.console.identity}</span><span
+					class="cursor-blink"
+					aria-hidden="true"
+				></span>
+			</span>
 		</p>
 
-		<!-- cat mission -->
-		<p>
-			<span class="text-accent">{prompt}</span>
-			<span class="type type-17 anim-at-650 ml-2 text-foreground"
-				>cat ./mission.txt</span
-			>
-		</p>
-		<p class="stream anim-at-1000 max-w-2xl pb-4 text-muted-foreground">
-			{t.home.hero.subtitle}
-		</p>
+		<!-- demonstrations -->
+		<TerminalDemo
+			title={t.home.podupDemo.title}
+			text={t.home.podupDemo.text}
+			input={{ label: "compose.yaml", lines: composeFile }}
+			output={{ label: "$ podup audit", lines: auditOutput, copy: copyOf("podup audit") }}
+			note={t.home.podupDemo.more}
+		/>
+		<TerminalDemo
+			title={t.home.epistleDemo.title}
+			text={t.home.epistleDemo.text}
+			input={{ label: "HTTP", lines: toLines(sendRequest), copy: copyOf(sendRequest, "POST /api/v1/send") }}
+			output={{ label: "JSON", lines: toLines(sendAnswer) }}
+		/>
 
 		<!-- tree -->
 		<p>
@@ -125,50 +138,8 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 				>tree ./projects</span
 			>
 		</p>
-		<div class="stream anim-at-1500 pt-1">
-			<p class="text-muted-foreground">./projects</p>
-			{
-				tree.map((row) => (
-					<a
-						href={row.href}
-						class="group grid grid-cols-[auto_1fr] items-center gap-x-2 py-1 hover:bg-accent-soft sm:grid-cols-[5.5rem_11rem_1fr_auto]"
-					>
-						<span class="whitespace-pre text-muted-foreground">{row.c} </span>
-						<span
-							class={
-								row.component
-									? "flex items-center text-muted-foreground group-hover:text-accent"
-									: "flex items-center font-semibold text-foreground group-hover:text-accent"
-							}
-						>
-							{row.dot && (
-								<span
-									class={cn(
-										"mr-1.5 inline-block size-2 rounded-full bg-current shadow-[0_0_8px_currentColor]",
-										row.dot,
-									)}
-								/>
-							)}
-							{row.name}
-						</span>
-						<span class="col-span-2 min-w-0 wrap-anywhere text-muted-foreground sm:col-span-1">
-							{row.desc}
-						</span>
-						{row.status && (
-							<span class="hidden whitespace-nowrap text-xs uppercase tracking-wider text-muted-foreground sm:inline">
-								[{row.status}
-								{row.version && (
-									<>
-										{" · "}
-										<span class="font-semibold normal-case text-accent">{row.version}</span>
-									</>
-								)}
-								]
-							</span>
-						)}
-					</a>
-				))
-			}
+		<div class="stream anim-at-1500">
+			<ProjectsTree locale={locale} />
 		</div>
 
 		<!-- final prompt + actions -->
@@ -205,59 +176,66 @@ const banner = ` ██████╗ ██╗  ██╗   ██╗███
 		</div>
 	</div>
 
-	<!-- showcase: empty until something ships on Glyndor -->
-	<div class="mt-20 border-t border-border pt-10">
-		<p>
-			<span class="text-accent">{prompt}</span>
-			<span class="ml-2 text-foreground">systemctl list-units --type=service glyndor-*</span>
-		</p>
-		<div class="mt-3 space-y-1">
-			<p class="text-muted-foreground"># {t.home.showcase.heading}</p>
-			<p class="max-w-2xl text-muted-foreground">{t.home.showcase.subheading}</p>
-			<p class="flicker-alert pt-2 text-signal-red">0 loaded units listed.</p>
-		</div>
-	</div>
 </div>
 
 <script>
 	(() => {
+		// Only the last press owns the status message: each press cancels the previous clear.
+		let statusTimer: number | undefined;
+		document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
+			let iconTimer: number | undefined;
+			btn.addEventListener("click", async () => {
+				const text = btn.getAttribute("data-copy") ?? "";
+				try {
+					await navigator.clipboard.writeText(text);
+				} catch {
+					return;
+				}
+				const copyIcon = btn.querySelector(".icon-copy");
+				const checkIcon = btn.querySelector(".icon-check");
+				copyIcon?.classList.add("hidden");
+				checkIcon?.classList.remove("hidden");
+				clearTimeout(iconTimer);
+				iconTimer = window.setTimeout(() => {
+					copyIcon?.classList.remove("hidden");
+					checkIcon?.classList.add("hidden");
+				}, 1500);
+				const status = document.querySelector<HTMLElement>("[data-copied]");
+				if (status) {
+					const message = status.dataset.copied ?? "";
+					status.textContent = "";
+					requestAnimationFrame(() => {
+						status.textContent = message;
+					});
+					clearTimeout(statusTimer);
+					statusTimer = window.setTimeout(() => {
+						status.textContent = "";
+					}, 1500);
+				}
+			});
+		});
+	})();
+
+	(() => {
 		const el = document.getElementById("whoami-output");
 		if (!el) return;
 
-		const phrases = JSON.parse(el.dataset.phrases ?? "[]") as string[];
 		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		if (phrases.length < 2 || reduceMotion) return;
+		if (reduceMotion) return;
 
+		// The server rendered the whole phrase; it is typed out once and then stays.
+		const output: HTMLElement = el;
+		const phrase = output.textContent ?? "";
 		const TYPE_MS = 45;
-		const DELETE_MS = 25;
-		const HOLD_MS = 2400;
-		let phraseIndex = 0;
-		let charIndex = phrases[0].length;
-		let deleting = false;
+		let typed = 0;
+		output.textContent = "";
 
 		function tick() {
-			const current = phrases[phraseIndex];
-			if (!deleting) {
-				charIndex++;
-				if (charIndex > current.length) {
-					deleting = true;
-					setTimeout(tick, HOLD_MS);
-					return;
-				}
-			} else {
-				charIndex--;
-				if (charIndex < 0) {
-					deleting = false;
-					phraseIndex = (phraseIndex + 1) % phrases.length;
-					charIndex = 0;
-					setTimeout(tick, 300);
-					return;
-				}
-			}
-			if (el) el.textContent = current.slice(0, charIndex);
-			setTimeout(tick, deleting ? DELETE_MS : TYPE_MS);
+			typed++;
+			output.textContent = phrase.slice(0, typed);
+			if (typed < phrase.length) setTimeout(tick, TYPE_MS);
 		}
 
-		setTimeout(tick, HOLD_MS);
+		setTimeout(tick, TYPE_MS);
 	})();
 </script>

@@ -1,4 +1,5 @@
 {
+	"Glyndor/podman": "v6.2.1+r9",
 	"Glyndor/podup": "v8.2.0",
 	"Glyndor/helmly": "dashboard@1.5.0",
 	"Glyndor/helmly-agent": "v2.0.2",

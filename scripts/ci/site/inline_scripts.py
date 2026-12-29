@@ -8,8 +8,8 @@ ships no JavaScript file, so none is listed; a file of that kind is refused by c
 DIGESTS = frozenset(
     {
         "sha256-FiydurwsvtW7oRsi726AZ2gwFtmQPk3npb+c7h2aSDk=",
-        "sha256-HfYDgMDPyfDmi0bZ3f3AcD4g1+y1tvgtJ3mm0/nFd8o=",
-        "sha256-S2nSdHwXSv+dHac0mGOjbyaWsGjgaWc6eJGJFZYfYvI=",
+        "sha256-DQMUM4munb9iSIMcp/gT4PZ/EHJXE2bDLwQDzIVR80E=",
         "sha256-h/VgqLpGMiZGRP41zPGzODKJDdEZe3zgMF0jeJ/Hv0o=",
+        "sha256-OTQ524z5TtyBCWtW1/ZZeoCcw95CBZwc0qvnsc5dUNE=",
     }
 )
