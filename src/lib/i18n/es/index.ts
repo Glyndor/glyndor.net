@@ -1,13 +1,26 @@
 import type { Dictionary } from "..";
+import { architecture } from "./architecture";
 
 // Español (Colombia). Mirrors the shape of the English source of truth.
+// One line per project: the home page and the component lists use them.
+const lines = {
+	podman: "Podman al día para distribuciones que traen uno más viejo, probado en sistemas limpios antes de publicarse.",
+	podup: "Corre tus archivos de docker-compose en Podman, sin root, y te dice qué dejan abierto.",
+	epistle: "El servidor de correo. Corre sobre podup, y su base de datos no tiene red.",
+	epistlePanel: "Un panel web para sus dominios, sus cuentas y su cola de envío.",
+	helmly: "Un panel para el firewall, los contenedores y los túneles de tus servidores.",
+	helmlyAgent: "Corre en cada servidor y obedece solo las órdenes que firmó tu panel.",
+	authcore:
+		"Una librería de Go para contraseñas, sesiones, llaves de API e inicio de sesión con otras cuentas.",
+};
+
 export const es: Dictionary = {
 	site: {
 		name: "Glyndor",
 		skipToContent: "Saltar al contenido",
-		tagline: "Infraestructura segura y autoalojada que de verdad es tuya.",
+		tagline: "Contenedores y correo en tus propios servidores.",
 		description:
-			"Glyndor crea herramientas de código abierto centradas en seguridad para autoalojar: panel de hosting, contenedores sin root y servidor de correo headless.",
+			"Herramientas de código abierto para servidores propios: Podman al día, podup para archivos de compose, el correo epistle, el panel helmly y authcore para Go.",
 	},
 	nav: {
 		home: "Inicio",
@@ -17,6 +30,9 @@ export const es: Dictionary = {
 		github: "GitHub",
 	},
 	common: {
+		seeArchitecture: "Ver cómo encaja todo",
+		copied: "Copiado",
+		installMethod: "Método de instalación",
 		viewProject: "Ver proyecto",
 		sourceCode: "Código fuente",
 		visitPlatform: "Visitar plataforma",
@@ -39,39 +55,35 @@ export const es: Dictionary = {
 	},
 	home: {
 		hero: {
-			eyebrow: "Código abierto · Seguridad primero",
-			title: "Infraestructura tuya,",
-			titleAccent: "segura desde el principio.",
-			subtitle:
-				"Glyndor es una familia de herramientas de código abierto para quienes se autoalojan y para empresas que quieren el control sin renunciar a la seguridad. Endurecidas, livianas y diseñadas tomando OWASP ASVS como referencia.",
-			primaryCta: "Explorar los proyectos",
-			secondaryCta: "Ver en GitHub",
-		},
-		terminal: {
-			heading: "estado en vivo",
-			secure: "todo endurecido",
+			title: "Contenedores y correo en tus propios servidores.",
+			lead: "podup corre tus archivos de docker-compose en Podman sin root. epistle es un servidor de correo completo en un solo binario. Los dos son de código abierto y se instalan desde repositorios de paquetes firmados. podup audit además señala ajustes riesgosos de un archivo de compose.",
+			primaryCta: "Instalar podup",
+			secondaryCta: "Ver el servidor de correo",
 		},
 		console: {
-			identities: [
-				"Infraestructura de código abierto y centrada en seguridad — tuya.",
-				"Autoalojada. Reforzada por defecto.",
-				"Diseñada tomando OWASP ASVS como referencia.",
-			],
+			identity: "Archivos de compose en Podman sin root.",
 			hint: "selecciona un proyecto para inspeccionar",
 		},
-		projects: {
-			heading: "Los proyectos",
-			subheading:
-				"Cada herramienta funciona por sí sola: usa una, o ponlas a trabajar juntas.",
+		copy: "Copiar",
+		podupDemo: {
+			title: "Este archivo funciona. ¿Lo pondrías en producción?",
+			text: "Arranca bien. También corre con privilegios, deja un token a la vista y abre el puerto 8080 a toda la red. podup audit te lo dice antes de arrancarlo, y no cambia nada.",
+			more: "Aquí no se muestran otros 9 hallazgos.",
 		},
-		showcase: {
-			heading: "Hecho sobre Glyndor",
-			subheading:
-				"Las herramientas son la mitad de la historia — esto es lo que construimos encima.",
+		epistleDemo: {
+			title: "Envía correo con una sola petición",
+			text: "epistle arma el mensaje, lo firma con la llave de tu dominio y lo pone en la cola. La respuesta trae el identificador para seguir su entrega.",
 		},
-		tree: {
-			helmlyAgent: "componente · agente firmado, sobre WireGuard + mTLS",
-			epistlePanel: "componente · UI de administración sobre la API de epistle",
+		ecosystem: {
+			title: "De qué está hecho Glyndor",
+			text: "Contenedores en la base, correo encima de ellos, un panel para tus servidores y una librería para tu propio código. Usa uno, o los que necesites.",
+			groups: {
+				containers: "Contenedores",
+				mail: "Correo",
+				servers: "Servidores",
+				code: "Tu código",
+			},
+			lines,
 		},
 	},
 	projectsIndex: {
@@ -111,26 +123,73 @@ export const es: Dictionary = {
 		comingSoon: "Próximamente",
 	},
 	projects: {
+		podman: {
+			name: "podman",
+			tagline: "Podman al día, empaquetado para tu distribución.",
+			metaDescription:
+				"Paquetes firmados del Podman actual para Debian, Ubuntu, Fedora, AlmaLinux, openSUSE, Amazon Linux y Arch Linux.",
+			summary:
+				"Las distribuciones suelen traer un Podman más viejo. Estos paquetes traen el actual, junto con las piezas de red que necesita, desde repositorios que tu gestor de paquetes puede verificar.",
+			features: [
+				{
+					name: "Probado antes de publicarse",
+					text: "Cada paquete se instala y se corre en un sistema limpio de su distribución.",
+				},
+				{
+					name: "Las piezas de red correctas",
+					text: "netavark y aardvark-dns se compilan junto con Podman, así que sus versiones coinciden.",
+				},
+				{
+					name: "Las versiones nuevas llegan solas",
+					text: "Cada seis horas busca un Podman nuevo, lo compila, lo prueba y lo publica.",
+				},
+				{
+					name: "Firmado",
+					text: "Los paquetes y los repositorios van firmados, y cada versión trae sus sumas de comprobación.",
+				},
+			],
+			goodToKnow: {
+				label: "Conviene saber",
+				text: "Reemplazan el Podman de tu distribución. Debian 12 y Ubuntu 22.04 son demasiado viejos para ellos.",
+			},
+			status: "released",
+			repo: "https://github.com/Glyndor/podman",
+		},
 		helmly: {
 			name: "helmly",
-			tagline: "Un panel de hosting autoalojado y seguro.",
+			tagline: "Un panel de hosting para tus propios servidores.",
 			metaDescription:
-				"Panel de hosting autoalojado que administra firewall, puertos, SSH, contenedores y túneles WireGuard desde un solo lugar.",
+				"helmly maneja el firewall, los contenedores y los túneles WireGuard de un servidor o de muchos, desde tu navegador. Cada orden llega firmada al servidor.",
 			summary:
-				"helmly administra el firewall, los puertos, SSH, contenedores y túneles WireGuard desde un solo lugar — una alternativa autoalojada a cPanel/Plesk/Coolify. Hecho con Rust + Next.js, seguro desde el principio y diseñado tomando OWASP ASVS como referencia. Funciona en un solo servidor, o controla una flota de agentes por WireGuard y mTLS.",
+				"helmly maneja el firewall, los contenedores y los túneles WireGuard de un servidor o de muchos, desde tu navegador. Cada orden llega firmada al servidor.",
 			features: [
-				"Gestión de firewall, puertos y SSH",
-				"Contenedores y túneles WireGuard",
-				"Seguro desde el principio, con OWASP ASVS como referencia",
-				"Un solo servidor o flota de agentes",
+				{
+					name: "Órdenes firmadas",
+					text: "Cada una va firmada, dura 30 segundos y no se puede enviar dos veces.",
+				},
+				{
+					name: "Muchos servidores, un panel",
+					text: "Un túnel privado de WireGuard une el panel con cada servidor.",
+				},
+				{
+					name: "Un firewall que empieza cerrado",
+					text: "Deja entrar SSH y el túnel, y lo que tú abras después.",
+				},
+				{
+					name: "Actualizaciones que se recuperan",
+					text: "El panel comprueba la firma de su nueva versión, y vuelve a la anterior si no arranca.",
+				},
 			],
+			goodToKnow: {
+				label: "Conviene saber",
+				text: "Todavía está en desarrollo. Su agente corre como root en cada servidor, porque maneja el firewall y la red.",
+			},
 			status: "inDevelopment",
 			repo: "https://github.com/Glyndor/helmly",
 			components: [
 				{
 					name: "helmly-agent",
-					description:
-						"Daemon en Rust endurecido instalado en cada servidor gestionado — ejecuta comandos firmados con Ed25519 y reporta telemetría por WireGuard + mTLS. Es componente de helmly, no funciona solo.",
+					description: lines.helmlyAgent,
 					repo: "https://github.com/Glyndor/helmly-agent",
 					status: "released",
 				},
@@ -138,17 +197,47 @@ export const es: Dictionary = {
 		},
 		podup: {
 			name: "podup",
-			tagline: "docker-compose, traducido a Podman sin root.",
+			tagline: "Tus archivos de docker-compose en Podman sin root.",
 			metaDescription:
-				"Ejecuta tu docker-compose.yml sobre Podman sin root: un solo programa de línea de comandos que reemplaza a docker-compose, con publicaciones firmadas.",
+				"podup corre archivos de docker-compose en Podman sin root con un solo binario, y revisa qué dejan expuesto. Paquetes para Linux, macOS y Windows.",
 			summary:
-				"podup lee tu docker-compose.yml y lo ejecuta en Podman sin root: es un programa de línea de comandos independiente que puedes adoptar como reemplazo directo de docker-compose. Multiplataforma, con publicaciones firmadas y los repositorios firmados de Glyndor para Debian, Ubuntu, Fedora, openSUSE y Arch Linux.",
+				"podup lee el compose.yaml que ya tienes y habla directo con Podman. Es un solo binario, sin un servicio propio corriendo por detrás. Si encuentra una clave que no conoce, te avisa en vez de ignorarla en silencio.",
 			features: [
-				"Reemplazo directo de docker-compose",
-				"Podman sin root, seguro desde el principio",
-				"Programa independiente de línea de comandos",
-				"Publicaciones firmadas y atestadas, multiplataforma",
+				{
+					name: "Revisa antes de arrancar",
+					text: "Una revisión que no cambia nada y lista lo que el archivo deja abierto, desde puertos publicados hasta secretos a la vista.",
+					code: "podup audit --strict",
+				},
+				{
+					name: "Una línea para proteger un servicio",
+					text: "Quita todas las capacidades, deja el disco de solo lectura y limita memoria, procesador y procesos donde el archivo no dice nada.",
+					code: "x-podup-profile: hardened",
+				},
+				{
+					name: "Una lista de con quién puede hablar",
+					text: "El servicio llega a los servidores que nombras y no tiene salida hacia ningún otro.",
+					code: "x-podup-egress: [{host: api.example.com}]",
+				},
+				{
+					name: "Un filtro en la entrada",
+					text: "Las peticiones que no cumplen tus reglas se rechazan antes de llegar al servicio.",
+					code: 'x-podup-ingress: {policy: ./ingress.policy, port: 3000, publish: "127.0.0.1:8080"}',
+				},
+				{
+					name: "Vuelve después de un reinicio",
+					text: "Escribe las unidades de systemd que arrancan el proyecto con la máquina.",
+					code: "podup generate quadlet",
+				},
+				{
+					name: "Actualizaciones que se pueden comprobar",
+					text: "Cada versión va firmada. El binario que descargaste comprueba la firma antes de reemplazarse; con apt, dnf, pacman, Homebrew o Scoop, la actualización la trae el gestor de paquetes.",
+					code: "podup update",
+				},
 			],
+			goodToKnow: {
+				label: "Conviene saber",
+				text: "podup no te protege de un archivo de compose malicioso: ese archivo puede pedirle más privilegios a Podman. Corre solo los que sean de confianza.",
+			},
 			status: "released",
 			repo: "https://github.com/Glyndor/podup",
 			requirements:
@@ -161,25 +250,54 @@ export const es: Dictionary = {
 		},
 		epistle: {
 			name: "epistle",
-			tagline: "Un servidor de correo autoalojado y headless.",
+			tagline: "Un servidor de correo que manejas desde la línea de comandos.",
 			metaDescription:
-				"Servidor de correo autoalojado y headless con SMTP, IMAP, DKIM, SPF, DMARC y TLS, manejado por API y CLI.",
+				"epistle es un servidor de correo propio en un solo binario: SMTP, IMAP, POP3 y JMAP, con DKIM, SPF, DMARC y API HTTP, manejado desde la línea de comandos.",
 			summary:
-				"SMTP, IMAP y seguridad de correo moderna —DKIM, SPF, DMARC y TLS— expuestos por API y CLI, sin una interfaz que estorbe. El correo se guarda como archivos en disco, PostgreSQL y ClamAV corren como contenedores en su propio stack, con el mismo ADN de seguridad del resto de Glyndor.",
+				"epistle envía, recibe y guarda el correo de tus dominios. Lo instalas, corres epistle init, y te dice qué registros DNS publicar y después los comprueba.",
 			features: [
-				"SMTP e IMAP4rev2",
-				"DKIM, SPF, DMARC y TLS",
-				"Primero la API, manejado por CLI",
-				"Correo en disco, PostgreSQL y ClamAV en su propio stack",
+				{
+					name: "Funciona con tu programa de correo",
+					text: "SMTP, IMAP, POP3 y JMAP, y calendarios y contactos básicos por CalDAV y CardDAV.",
+					code: "epistle service enable jmap",
+				},
+				{
+					name: "Correo firmado, llaves que cambian",
+					text: "Firma con DKIM lo que envías y cambia la llave cada 90 días. En lo que llega comprueba SPF, DKIM, DMARC y ARC.",
+					code: "epistle dkim rotate",
+				},
+				{
+					name: "Comprueba a quién le entrega",
+					text: "De fábrica comprueba el certificado del servidor al que entrega, y retiene el mensaje si no es válido.",
+					code: "epistle queue show <id>",
+				},
+				{
+					name: "Reglas contra el spam que puedes leer",
+					text: "Listas grises, un filtro que aprende, reputación de quien envía y listas de bloqueo, cada una con su comando.",
+					code: "epistle antispam",
+				},
+				{
+					name: "Envía desde tu aplicación",
+					text: "Una petición a la API, con una llave que solo puede enviar.",
+					code: "POST /api/v1/send",
+				},
+				{
+					name: "La base de datos no tiene red",
+					text: "Corre en contenedores sin root, y epistle le habla por un socket en la misma máquina.",
+					code: "epistle stack up",
+				},
 			],
+			goodToKnow: {
+				label: "Conviene saber",
+				text: "No trae correo web: lees el correo en tu propio programa. El panel de administración es un proyecto aparte, todavía en desarrollo.",
+			},
 			status: "released",
 			repo: "https://github.com/Glyndor/epistle",
 			requirements: "Requiere Podman 6.2 o posterior y podup 6.0 o posterior.",
 			components: [
 				{
 					name: "epistle-panel",
-					description:
-						"UI de administración en Next.js sobre la API de epistle: dominios, cuentas, buzones, colas y entregas. Acompaña a epistle; el servidor sigue headless.",
+					description: lines.epistlePanel,
 					repo: "https://github.com/Glyndor/epistle-panel",
 					status: "inDevelopment",
 				},
@@ -187,17 +305,33 @@ export const es: Dictionary = {
 		},
 		authcore: {
 			name: "authcore",
-			tagline: "Autenticación lista para usar en Go, segura por defecto.",
+			tagline: "Inicio de sesión y sesiones para servicios en Go.",
 			metaDescription:
-				"Librería en Go para autenticación: hash con Argon2id, JWT EdDSA, API keys y login social OIDC u OAuth2. Sin servidor que correr.",
+				"authcore agrega cuentas a un programa Go: contraseñas, sesiones, llaves de API e inicio de sesión con Google, Apple, Microsoft, GitHub, Vercel o Discord.",
 			summary:
-				"authcore es una librería en Go, independiente, para autenticación: hash de contraseñas con Argon2id, JWT EdDSA con rotación de refresh, API keys opacas, login social OIDC + OAuth2, y validación de email/usuario — segura por defecto, sin código repetitivo. No es un servicio que corres, es una dependencia.",
+				"authcore le agrega cuentas a un programa en Go: contraseñas, sesiones, llaves de API, códigos de una aplicación, e inicio de sesión con Google, Apple, Microsoft, GitHub, Vercel o Discord. Corre dentro de tu programa, sin servidor ni base de datos propios.",
 			features: [
-				"Hash de contraseñas con Argon2id",
-				"JWT EdDSA con rotación de refresh",
-				"Login social OIDC + OAuth2",
-				"API keys opacas, sin código repetitivo",
+				{
+					name: "Contraseñas",
+					text: "Protegidas con Argon2id, con una política que rechaza las débiles.",
+				},
+				{
+					name: "Sesiones",
+					text: "Tokens firmados, que se renuevan con otro que cambia en cada uso.",
+				},
+				{
+					name: "Llaves de API",
+					text: "Guardas una huella, nunca la llave.",
+				},
+				{
+					name: "Columnas que siguen privadas",
+					text: "Cifra un valor y aun así puedes encontrarlo si lo buscas exacto.",
+				},
 			],
+			goodToKnow: {
+				label: "Conviene saber",
+				text: "La conectas a tu propia base de datos y a tus propias rutas. Los demás proyectos de Glyndor todavía no la usan.",
+			},
 			status: "released",
 			url: "https://pkg.go.dev/github.com/Glyndor/authcore",
 			repo: "https://github.com/Glyndor/authcore",
@@ -205,38 +339,70 @@ export const es: Dictionary = {
 	},
 	helmlyAgent: {
 		name: "helmly-agent",
-		tagline: "El agente endurecido detrás de cada servidor gestionado.",
+		tagline: lines.helmlyAgent,
 		metaDescription:
-			"Daemon en Rust endurecido en cada servidor gestionado por helmly; ejecuta comandos firmados con Ed25519 por WireGuard y mTLS.",
-		summary:
-			"Un daemon en Rust endurecido instalado en cada servidor que administra helmly. Solo ejecuta comandos firmados con Ed25519 y reporta telemetría de vuelta por WireGuard + mTLS — es componente de helmly, nunca se expone solo.",
+			"helmly-agent es la parte de helmly que vive en cada servidor. Recibe órdenes por un túnel privado y corre solo las que firmó tu panel.",
+		summary: "Recibe órdenes por un túnel privado y corre solo las que firmó tu panel.",
 		features: [
-			"Ejecución de comandos firmados con Ed25519",
-			"Transporte por WireGuard + mTLS",
-			"Telemetría y reporte de salud",
-			"Auto-actualizaciones firmadas y atestadas",
+			{
+				name: "Comprueba antes de obedecer",
+				text: "La firma, la hora y el servidor que nombra la orden.",
+			},
+			{
+				name: "No arranca desprotegido",
+				text: "Sin sus certificados se niega a correr.",
+			},
+			{
+				name: "Cada cliente por separado",
+				text: "Los contenedores de cada uno corren con un usuario distinto del sistema, sin root.",
+			},
+			{
+				name: "Actualizaciones firmadas",
+				text: "Comprueba cada versión nueva antes de instalarla.",
+			},
 		],
+		goodToKnow: {
+			label: "Conviene saber",
+			text: "Corre como root, porque maneja el firewall y la red del servidor. Los contenedores que administra pueden salir a internet.",
+		},
 		status: "released",
 		repo: "https://github.com/Glyndor/helmly-agent",
 		componentOf: { name: "helmly", slug: "helmly" },
 	},
 	epistlePanel: {
 		name: "epistle-panel",
-		tagline: "La UI de administración de epistle.",
+		tagline: "Un panel web para epistle.",
 		metaDescription:
-			"Panel web de administración para el servidor de correo epistle: dominios, cuentas, colas, entregas y lista de supresión, en seis idiomas.",
+			"epistle-panel maneja epistle desde el navegador: dominios, cuentas, la cola de envío, las entregas y las direcciones bloqueadas.",
 		summary:
-			"Una interfaz de administración en Next.js sobre la API de epistle: gestiona dominios, cuentas, colas, entregas y la lista de supresión. El servidor sigue headless — epistle-panel es solo otro consumidor de la API, disponible en seis idiomas.",
+			"epistle-panel maneja epistle desde el navegador: dominios, cuentas, la cola de envío, las entregas y las direcciones bloqueadas. Corre al lado del servidor y habla con su API.",
 		features: [
-			"Dominios, cuentas y buzones",
-			"Lista de supresión",
-			"Visibilidad de colas y entrega",
-			"Seis idiomas, manejado por API",
+			{
+				name: "Una puerta que no se ve",
+				text: "A quien no es administrador le responde como si la página no existiera.",
+			},
+			{
+				name: "Una llave propia",
+				text: "epistle crea una llave de API solo para el panel.",
+			},
+			{
+				name: "Secretos fuera de las variables",
+				text: "Los lee de archivos, nunca de variables a la vista.",
+			},
+			{
+				name: "Seis idiomas",
+				text: "Cada administrador elige el suyo.",
+			},
 		],
+		goodToKnow: {
+			label: "Conviene saber",
+			text: "Todavía no tiene una versión publicada, y no sirve para leer el correo.",
+		},
 		status: "inDevelopment",
 		repo: "https://github.com/Glyndor/epistle-panel",
 		componentOf: { name: "epistle", slug: "epistle" },
 	},
+	architecture,
 	support: {
 		title: "Apoyar a Glyndor",
 		intro: "Glyndor es código abierto y se financia con recursos propios. Donar mantiene los servidores, da tiempo a las auditorías y sostiene cada proyecto libre.",
@@ -295,7 +461,7 @@ export const es: Dictionary = {
 		},
 	},
 	footer: {
-		tagline: "Seguro, autoalojado, código abierto.",
+		tagline: "Código abierto, para servidores que administras tú.",
 		madeWith: "Construido a la vista de todos en GitHub.",
 		sections: {
 			projects: "Proyectos",
@@ -304,6 +470,7 @@ export const es: Dictionary = {
 		links: {
 			github: "GitHub",
 			documentation: "Documentación",
+			architecture: "Arquitectura",
 			privacy: "Privacidad",
 		},
 		copyright: "Glyndor. Publicado bajo la licencia MIT.",

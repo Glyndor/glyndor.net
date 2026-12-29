@@ -1,0 +1,28 @@
+---
+import type { Feature } from "@/lib/i18n/en";
+
+interface Props {
+	features: readonly Feature[];
+}
+
+const { features } = Astro.props;
+---
+
+<dl class="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
+	{
+		features.map((feature) => (
+			<div class="reveal flex min-w-0 flex-col gap-2 border-t border-border-strong pt-3">
+				<dt class="font-semibold text-foreground">{feature.name}</dt>
+				<dd class="text-pretty text-muted-foreground">{feature.text}</dd>
+				{/* mt-auto lines up the commands of two columns. */}
+				{feature.code && (
+					<dd class="mt-auto">
+						<code
+							class="block whitespace-pre-wrap wrap-anywhere bg-card px-3 py-2 text-xs leading-5 text-foreground"
+						>{feature.code}</code>
+					</dd>
+				)}
+			</div>
+		))
+	}
+</dl>

@@ -421,7 +421,12 @@ def check_page(page, scripts):
         errors += resource_findings(page, policy, tag, attrs)
         if (executable or stylesheet) and index < position:
             errors.append(f"{page.name}: {tag} comes before the policy")
-    analytics = [attrs for tag, attrs in page.tags if is_analytics_script(tag, attrs, page.in_svg(attrs))]
+    # A browser applies the policy only from its meta on, so a script before it is read by no policy: its text,
+    # even when it is data, must carry no raw <, where markup could be placed.
+    before = [attrs for index, (tag, attrs) in enumerate(page.tags) if tag == "script" and index < position]
+    if any("<" in block_text(page, attrs) for attrs in before):
+        errors.append(f"{page.name}: a script before the policy holds a raw <")
+    analytics =[attrs for tag, attrs in page.tags if is_analytics_script(tag, attrs, page.in_svg(attrs))]
     if len(analytics) > 1:
         errors.append(f"{page.name}: {len(analytics)} analytics scripts, expected 1")
     if any(script_source(attrs, page.in_svg(attrs)) == ANALYTICS_SCRIPT for attrs in analytics):

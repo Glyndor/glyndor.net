@@ -1,0 +1,50 @@
+---
+import ConnectionList from "./connection-list.astro";
+import ConnectionMap from "./connection-map.astro";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = getDictionary(locale).architecture.connections;
+
+// Every arrow of the page is one of these; the map draws the first five again.
+const groups = [
+	{
+		id: "mail",
+		name: c.groups.mail,
+		links: [
+			{ from: "podup", to: "podman", text: c.podupPodman },
+			{ from: "epistle", to: "podup", text: c.epistlePodup },
+			{ from: "epistle", to: c.nodes.database, text: c.epistleDatabase },
+			{ from: "epistle-panel", to: "epistle", text: c.panelEpistle },
+			{ from: c.nodes.application, to: "epistle", text: c.applicationEpistle },
+		],
+	},
+	{
+		id: "servers",
+		name: c.groups.servers,
+		links: [
+			{ from: "helmly", to: "helmly-agent", text: c.helmlyAgent },
+			{ from: "helmly-agent", to: c.nodes.server, text: c.agentServer },
+		],
+	},
+	{ id: "alone", name: c.groups.alone, links: [{ from: "authcore", text: c.authcore }] },
+];
+---
+
+<section aria-labelledby="connections-title" class="mt-12">
+	<h2 id="connections-title" class="text-balance text-lg font-semibold text-foreground sm:text-xl">{c.title}</h2>
+	{
+		groups.map((group) => (
+			<div class="mt-6">
+				<h3 class="font-semibold text-foreground">{group.name}</h3>
+				{group.id === "mail" && <ConnectionMap locale={locale} />}
+				<ConnectionList links={group.links} to={c.to} />
+			</div>
+		))
+	}
+</section>

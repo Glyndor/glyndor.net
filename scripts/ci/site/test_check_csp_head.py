@@ -76,16 +76,19 @@ class HeadEnds(unittest.TestCase):
         self.assertEqual(policy_moved(self, LINK, script + LINK), [MISPLACED, NO_POLICY])
 
     def test_a_comment_start_alone_in_a_script_still_reads_the_policy(self):
+        # The page is read right; it is refused for the raw < alone.
         script = '<script type="application/ld+json">{"x":"<!--"}</script>'
-        self.assertEqual(policy_moved(self, LINK, script + POLICY + LINK), [])
+        self.assertEqual(policy_moved(self, LINK, script + POLICY + LINK), [BEFORE_RAW])
 
     def test_a_script_start_alone_in_a_script_still_reads_the_policy(self):
+        # The page is read right; it is refused for the raw < alone.
         script = '<script type="application/ld+json">{"x":"<script>"}</script>'
-        self.assertEqual(policy_moved(self, LINK, script + POLICY + LINK), [])
+        self.assertEqual(policy_moved(self, LINK, script + POLICY + LINK), [BEFORE_RAW])
 
     def test_a_script_start_before_a_comment_start_still_reads_the_policy(self):
+        # The page is read right; it is refused for the raw < alone.
         script = '<script type="application/ld+json">{"x":"<script>"}<!--</script>'
-        self.assertEqual(policy_moved(self, LINK, script + POLICY + LINK), [])
+        self.assertEqual(policy_moved(self, LINK, script + POLICY + LINK), [BEFORE_RAW])
 
     def test_a_self_closing_script_or_style_ends_head(self):
         self.assertEqual(policy_moved(self, LINK, f"<script/>{POLICY}{LINK}"), [MISPLACED, NO_POLICY])
@@ -105,6 +108,36 @@ class HeadEnds(unittest.TestCase):
     def test_an_end_tag_that_starts_the_body_before_head_ends_head_in_a_document(self):
         text = f"<!DOCTYPE html></body>{POLICY}<head><title>t</title></head><body><h1>x</h1></body></html>"
         self.assertEqual(fixture.report(self, check_csp, {"index.html": text}), [MISPLACED, NO_POLICY])
+
+
+BEFORE_RAW = "index.html: a script before the policy holds a raw <"
+
+
+class BeforePolicy(unittest.TestCase):
+    NEW = BEFORE_RAW
+
+    def ld_json(self, text):
+        return f'<script type="application/ld+json">{text}</script>'
+
+    def test_a_raw_less_than_in_ld_json_before_the_policy_is_refused(self):
+        script = self.ld_json('{"name": "a<b"}')
+        self.assertIn(self.NEW, policy_moved(self, LINK, f"{script}{POLICY}{LINK}"))
+
+    def test_a_script_end_in_ld_json_before_the_policy_is_refused_by_some_rule(self):
+        # A </script> in the text ends the element for the reader, as for a browser: the rest is refused by other rules.
+        script = self.ld_json('{"name": "a</script><script>alert(1)</script>"}')
+        self.assertTrue(policy_moved(self, LINK, f"{script}{POLICY}{LINK}"))
+
+    def test_an_escaped_less_than_in_ld_json_before_the_policy_passes(self):
+        script = self.ld_json('{"name": "a\\u003c/script>\\u003cscript>alert(1)\\u003c/script>"}')
+        self.assertNotIn(self.NEW, policy_moved(self, LINK, f"{script}{POLICY}{LINK}"))
+
+    def test_a_raw_less_than_in_ld_json_after_the_policy_is_not_judged_here(self):
+        script = self.ld_json('{"name": "a<b"}')
+        self.assertNotIn(self.NEW, policy_moved(self, LINK, f"{POLICY}{LINK}{script}"))
+
+    def test_a_page_with_no_script_before_the_policy_is_unchanged(self):
+        self.assertEqual(fixture.report(self, check_csp), [])
 
 
 class HeadStays(unittest.TestCase):

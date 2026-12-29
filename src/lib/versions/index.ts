@@ -10,5 +10,9 @@ const map = versions as Record<string, string>;
 // every component has its own repo, that prefix is stale noise, not signal.
 export function getVersion(repo: string): string | null {
 	const tag = map[repo] ?? null;
-	return tag ? tag.replace(/^[a-z0-9-]+@/i, "") : tag;
+	// A "+rN" suffix is a packaging revision of the same release: not shown.
+	if (!tag) return tag;
+	const release = tag.replace(/^[a-z0-9-]+@/i, "").replace(/\+r\d+$/, "");
+	// Every version is shown with its "v", also a lane tag that has none.
+	return /^\d/.test(release) ? `v${release}` : release;
 }

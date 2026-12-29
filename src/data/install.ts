@@ -31,6 +31,28 @@ export interface ResolvedInstallMethod {
 }
 
 export const installMethods: Record<string, InstallMethod[]> = {
+	podman: [
+		{
+			label: "apt",
+			os: "linux",
+			platform: "Debian 13 / Ubuntu 24.04, 26.04",
+			command: "curl -fsSL https://apt.glyndor.net/install/podman | sudo sh",
+		},
+		{
+			label: "dnf / zypper",
+			os: "linux",
+			platform: "Fedora / AlmaLinux, Rocky, CentOS Stream / Amazon Linux 2023 / openSUSE",
+			command: "curl -fsSL https://rpm.glyndor.net/install/podman | sudo sh",
+		},
+		{
+			label: "pacman",
+			os: "linux",
+			platform: "Arch Linux",
+			command:
+				"curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/podman | sudo sh",
+			noteKey: "pacmanUpgrade",
+		},
+	],
 	podup: [
 		{
 			label: "apt",
@@ -72,7 +94,7 @@ export const installMethods: Record<string, InstallMethod[]> = {
 			os: "linux",
 			platform: "Linux",
 			command:
-				"curl -fsSL https://raw.githubusercontent.com/Glyndor/helmly/main/install.sh | sudo bash",
+				"git clone https://github.com/Glyndor/helmly.git\ncd helmly && sudo bash install.sh",
 		},
 	],
 	epistle: [

@@ -1,0 +1,63 @@
+---
+import Check from "@/components/icons/check/index.astro";
+import Copy from "@/components/icons/copy/index.astro";
+import { cn } from "@/lib/utils";
+
+interface Line {
+	text: string;
+	// Ties a line of the file to the finding with the same number.
+	mark?: number;
+	tone?: "danger" | "muted";
+}
+
+interface Pane {
+	label: string;
+	lines: Line[];
+	// The text the copy button writes, and the button's accessible name.
+	copy?: { text: string; name: string };
+}
+
+interface Props {
+	title: string;
+	text: string;
+	input: Pane;
+	output: Pane;
+	note?: string;
+}
+
+const { title, text, input, output, note } = Astro.props;
+const panes = [input, output].map((pane) => ({
+	...pane,
+	marked: pane.lines.some((line) => line.mark),
+	isOutput: pane === output,
+}));
+---
+
+<section class="py-6">
+	<h2 class="text-balance text-lg font-semibold text-foreground sm:text-xl">{title}</h2>
+	<p class="mt-2 max-w-2xl text-pretty text-muted-foreground">{text}</p>
+	<div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+		{
+			panes.map((pane) => (
+				<div class="min-w-0 border border-border-strong bg-card/50">
+					<div class="flex min-h-10 items-center justify-between gap-2 border-b border-border-strong px-3 text-xs">
+						<span class="min-w-0 text-foreground">{pane.label}</span>
+						{pane.copy && (
+							<button
+								type="button"
+								data-copy={pane.copy.text}
+								aria-label={pane.copy.name}
+								class="flex shrink-0 cursor-pointer select-none items-center p-1.5 text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft"
+							>
+								<Copy class="icon-copy size-3.5" />
+								<Check class="icon-check hidden size-3.5 text-signal-green" />
+							</button>
+						)}
+					</div>
+					<pre lang="en" class="whitespace-pre-wrap wrap-break-word p-3 text-xs leading-5 text-foreground/90"><code>{pane.lines.map((line) => (<span class={cn("flex min-h-5 gap-2", pane.isOutput && "reveal", line.mark && !pane.isOutput && "bg-accent-soft")}>{pane.marked && <span class="w-[3ch] shrink-0 select-none font-semibold text-signal-amber">{line.mark ? `[${line.mark}]` : ""}</span>}<span class={cn("min-w-0 flex-1", line.tone === "danger" && "font-semibold text-signal-red", line.tone === "muted" && "text-muted-foreground")}>{line.text}</span></span>))}</code></pre>
+					{pane.isOutput && note && <p class="border-t border-border-strong px-3 py-2 text-xs text-muted-foreground">{note}</p>}
+				</div>
+			))
+		}
+	</div>
+</section>
