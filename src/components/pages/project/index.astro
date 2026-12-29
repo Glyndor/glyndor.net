@@ -6,7 +6,8 @@ import InstallSection from "./install-section.astro";
 import { installMethods } from "@/data/install";
 import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
-import type { StatusKey } from "@/lib/i18n/en";
+import type { Feature, StatusKey } from "@/lib/i18n/en";
+import { jsonLd } from "@/lib/json-ld";
 import { canonicalUrl } from "@/lib/url";
 import { getVersion } from "@/lib/versions";
 import { cn } from "@/lib/utils";
@@ -15,8 +16,10 @@ import { dotClass } from "./status-dot";
 interface ProjectData {
 	name: string;
 	tagline: string;
+	metaDescription: string;
 	summary: string;
-	features: readonly string[];
+	features: readonly Feature[];
+	goodToKnow?: { label: string; text: string };
 	status: StatusKey;
 	repo: string;
 	version?: string;
@@ -67,7 +70,7 @@ const softwareApplicationLd = {
 	"@context": "https://schema.org",
 	"@type": "SoftwareApplication",
 	name: data.name,
-	description: data.summary,
+	description: data.metaDescription,
 	applicationCategory: "DeveloperApplication",
 	operatingSystem: "Linux",
 	url: canonicalUrl(Astro.url.pathname, Astro.site),
@@ -76,12 +79,12 @@ const softwareApplicationLd = {
 };
 ---
 
-<script type="application/ld+json" is:inline set:html={JSON.stringify(softwareApplicationLd)} />
+<script type="application/ld+json" is:inline set:html={jsonLd(softwareApplicationLd)} />
 <article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
 	<!-- back -->
 	<a
 		href={localizePath("/projects", locale)}
-		class="rise group inline-block py-px text-muted-foreground transition-colors hover:text-foreground"
+		class="group inline-block py-px text-muted-foreground transition-colors hover:text-foreground"
 	>
 		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground"
 			># {t.common.backToProjects}</span
@@ -89,12 +92,12 @@ const softwareApplicationLd = {
 	</a>
 
 	<!-- info header -->
-	<p class="rise anim-at-60 mt-6">
+	<p class="mt-6">
 		<span class="text-accent">{prompt}</span>
 		<span class="ml-2 text-foreground">glyndor info {slug}</span>
 	</p>
 
-	<div class="rise anim-at-120 mt-3">
+	<div class="mt-3">
 		<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
 			<span
 				class={cn(
@@ -126,7 +129,7 @@ const softwareApplicationLd = {
 	</div>
 
 	<!-- summary -->
-	<p class="rise anim-at-180 mt-8 max-w-2xl text-pretty leading-relaxed">
+	<p class="mt-8 max-w-2xl text-pretty leading-relaxed">
 		{data.summary}
 	</p>
 
@@ -145,15 +148,24 @@ const softwareApplicationLd = {
 	<!-- features / benchmarks -->
 	<DocsSection data={data} prompt={prompt} t={t} charts={charts} />
 
+	{
+		data.goodToKnow && (
+			<div role="note" class="mt-6 border-l-2 border-signal-amber bg-card/50 px-3 py-2">
+				<p class="text-xs font-semibold uppercase tracking-wider text-signal-amber">{data.goodToKnow.label}</p>
+				<p class="mt-2 max-w-2xl text-pretty text-muted-foreground">{data.goodToKnow.text}</p>
+			</div>
+		)
+	}
+
 	<!-- components -->
 	{componentRows.length > 0 && <ComponentsSection componentRows={componentRows} locale={locale} prompt={prompt} t={t} />}
 
 	<!-- meta -->
 	<div class="rise anim-at-300 mt-10">
-		<p>
-			<span class="text-accent">{prompt}</span>
+		<h2>
+			<span aria-hidden="true" class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">glyndor meta {slug}</span>
-		</p>
+		</h2>
 		<dl class="mt-2 space-y-0.5 text-muted-foreground">
 			{
 				platformHost && (
@@ -192,6 +204,13 @@ const softwareApplicationLd = {
 			class="group py-px text-muted-foreground transition-colors hover:text-foreground"
 		>
 			<span class="text-accent">$</span> git clone github.com/{repoPath}
+		</a>
+		<a
+			href={localizePath("/architecture", locale)}
+			class="py-px text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft"
+		>
+			{t.common.seeArchitecture}
+			<span aria-hidden="true" class="select-none">→</span>
 		</a>
 	</div>
 </article>

@@ -5,6 +5,7 @@ import SiteHeader from "@/components/site-header/index.astro";
 import { beaconIntegrity, beaconToken, beaconUrl } from "@/lib/analytics";
 import type { Locale } from "@/lib/i18n";
 import { defaultLocale, getDictionary, locales, localizePath, stripLocale } from "@/lib/i18n";
+import { jsonLd } from "@/lib/json-ld";
 import { canonicalUrl } from "@/lib/url";
 import "@/styles/global.css";
 import { getImage } from "astro:assets";
@@ -82,7 +83,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<meta name="twitter:title" content={title} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={ogImage} />
-		<script type="application/ld+json" is:inline set:html={JSON.stringify({
+		<script type="application/ld+json" is:inline set:html={jsonLd({
 			"@context": "https://schema.org",
 			"@type": "Organization",
 			name: t.site.name,
@@ -91,7 +92,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 			sameAs: ["https://github.com/Glyndor"],
 		})}
 		/>
-		<script type="application/ld+json" is:inline set:html={JSON.stringify({
+		<script type="application/ld+json" is:inline set:html={jsonLd({
 			"@context": "https://schema.org",
 			"@type": "WebSite",
 			name: t.site.name,
@@ -115,6 +116,8 @@ const ogImage = new URL(og.src, Astro.site).href;
 			<SiteFooterNav locale={locale} />
 		</main>
 		<SiteFooter locale={locale} />
+		{/* Empty until a copy button writes in it, so that it is announced. */}
+		<p role="status" class="sr-only" data-copied={t.common.copied}></p>
 		{
 			import.meta.env.PROD && (
 				<script

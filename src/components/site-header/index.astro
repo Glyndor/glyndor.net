@@ -28,11 +28,12 @@ function isActive(path: string): boolean {
 ---
 
 <header class="sticky top-0 z-40 shrink-0 border-b border-border bg-background/85 backdrop-blur-xl">
-	<div class="flex h-11 w-full items-stretch text-sm">
+	<!-- Below md the names do not fit beside the rest: they take a second row. -->
+	<div class="flex w-full flex-wrap items-stretch text-sm max-md:[reading-flow:flex-visual] md:h-11 md:flex-nowrap">
 		<!-- session segment (tmux-style, inverse video) -->
 		<a
 			href={localizePath("/", locale)}
-			class="group flex shrink-0 items-center gap-2 bg-accent px-3 text-accent-foreground hover:bg-accent/90 focus-visible:-outline-offset-2 focus-visible:outline-accent-foreground sm:px-4"
+			class="group flex h-11 shrink-0 items-center gap-2 bg-accent px-3 text-accent-foreground hover:bg-accent/90 focus-visible:-outline-offset-2 focus-visible:outline-accent-foreground sm:px-4"
 		>
 			<Image
 				src={logo}
@@ -47,23 +48,23 @@ function isActive(path: string): boolean {
 		<span class="hidden items-center pl-2 text-accent md:flex">:~$</span>
 
 		<!-- windows -->
-		<nav class="ml-3 flex items-stretch gap-x-1 md:gap-x-0.5">
+		<nav class="flex items-stretch gap-x-1 max-md:order-last max-md:h-10 max-md:w-full max-md:border-t max-md:border-border md:ml-3 md:gap-x-0.5">
 			{
 				links.map((link, index) => {
 					const active = isActive(link.path);
 					return (
 						<a
 							href={localizePath(link.path, locale)}
-							aria-current={active ? "page" : undefined}
+							aria-current={active ? (current === link.path ? "page" : "true") : undefined}
 							class={cn(
-								"flex items-center px-2 transition-colors focus-visible:-outline-offset-2 sm:px-4 md:max-lg:px-3",
+								"flex cursor-pointer select-none items-center justify-center px-2 transition-colors focus-visible:-outline-offset-2 max-md:flex-auto md:px-3 lg:px-4",
 								active
 									? "bg-accent-soft text-accent hover:underline underline-offset-4"
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							<span>{index}:</span>
-							<span class="sr-only md:not-sr-only md:ml-1 md:lowercase">{link.label}</span>
+							<span class="max-md:hidden">{index}:</span>
+							<span class="lowercase md:ml-1">{link.label}</span>
 							{active && <span class="ml-1 text-accent">*</span>}
 						</a>
 					);
@@ -72,7 +73,7 @@ function isActive(path: string): boolean {
 		</nav>
 
 		<!-- right status segment -->
-		<div class="ml-auto flex items-center gap-2 px-3 sm:gap-4 sm:px-4">
+		<div class="ml-auto flex h-11 items-center gap-2 px-3 sm:gap-4 sm:px-4">
 			<a
 				href="https://github.com/Glyndor"
 				target="_blank" rel="noopener"

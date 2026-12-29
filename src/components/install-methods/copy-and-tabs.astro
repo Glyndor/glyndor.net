@@ -1,0 +1,66 @@
+---
+// Wires the copy buttons of a page, and the install tabs where there are any.
+---
+
+<script>
+	(() => {
+		// Only the last press owns the status message: each press cancels the previous clear.
+		let statusTimer: number | undefined;
+		document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
+			let iconTimer: number | undefined;
+			btn.addEventListener("click", async () => {
+				const text = btn.getAttribute("data-copy") ?? "";
+				try {
+					await navigator.clipboard.writeText(text);
+				} catch {
+					return;
+				}
+				const copyIcon = btn.querySelector(".icon-copy");
+				const checkIcon = btn.querySelector(".icon-check");
+				copyIcon?.classList.add("hidden");
+				checkIcon?.classList.remove("hidden");
+				clearTimeout(iconTimer);
+				iconTimer = window.setTimeout(() => {
+					copyIcon?.classList.remove("hidden");
+					checkIcon?.classList.add("hidden");
+				}, 1500);
+				const status = document.querySelector<HTMLElement>("[data-copied]");
+				if (status) {
+					const message = status.dataset.copied ?? "";
+					status.textContent = "";
+					requestAnimationFrame(() => {
+						status.textContent = message;
+					});
+					clearTimeout(statusTimer);
+					statusTimer = window.setTimeout(() => {
+						status.textContent = "";
+					}, 1500);
+				}
+			});
+		});
+
+		const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-install-tab]"));
+		if (tabs.length === 0) return;
+
+		function select(index: number) {
+			tabs.forEach((tab, i) => {
+				const active = i === index;
+				tab.setAttribute("aria-selected", String(active));
+				tab.tabIndex = active ? 0 : -1;
+				const panel = document.getElementById(tab.getAttribute("aria-controls") ?? "");
+				if (panel) panel.hidden = !active;
+			});
+		}
+
+		tabs.forEach((tab, i) => {
+			tab.addEventListener("click", () => select(i));
+			tab.addEventListener("keydown", (e) => {
+				if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+				e.preventDefault();
+				const next = e.key === "ArrowRight" ? (i + 1) % tabs.length : (i - 1 + tabs.length) % tabs.length;
+				select(next);
+				tabs[next].focus();
+			});
+		});
+	})();
+</script>

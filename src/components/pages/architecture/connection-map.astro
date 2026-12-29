@@ -1,0 +1,40 @@
+---
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { nodes } = getDictionary(locale).architecture.connections;
+
+const box = "flex min-w-0 items-center justify-center border border-border-strong bg-card/50 px-2 py-2 text-center";
+---
+
+{/* A drawing of the list that follows it, which carries the same arrows in words. */}
+<div aria-hidden="true" class="mt-4 hidden select-none grid-cols-[1fr_3rem_1fr_3rem_1fr_3rem_1fr] text-foreground lg:grid">
+	<span class={`col-start-5 ${box}`}>{nodes.application}</span>
+	<span class="col-start-5 flex h-8 flex-col items-center">
+		<span class="flex-1 border-l border-accent"></span>
+		<span class="-mt-1.5 mb-0.5 size-1.5 rotate-45 border-b border-r border-accent"></span>
+	</span>
+	{
+		["podman", "podup", "epistle", "epistle-panel"].map((name, i) => (
+			<>
+				{i > 0 && (
+					<span class="flex h-3 items-center self-center px-1">
+						<span class="ml-px size-1.5 rotate-45 border-b border-l border-accent" />
+						<span class="-ml-1.5 flex-1 border-t border-accent" />
+					</span>
+				)}
+				<span class={i === 0 ? `col-start-1 ${box}` : box}>{name}</span>
+			</>
+		))
+	}
+	<span class="col-start-5 flex h-8 flex-col items-center">
+		<span class="flex-1 border-l border-accent"></span>
+		<span class="-mt-1.5 mb-0.5 size-1.5 rotate-45 border-b border-r border-accent"></span>
+	</span>
+	<span class={`col-start-5 ${box}`}>{nodes.database}</span>
+</div>

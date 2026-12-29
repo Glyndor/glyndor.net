@@ -11,11 +11,14 @@ const { locale } = Astro.props;
 const t = getDictionary(locale);
 const prompt = "guest@glyndor:~$";
 
+// The order of the home page; a component hangs under its project.
+const link = (name: string) => ({ name, href: localizePath(`/projects/${name}`, locale) });
 const projectRows = [
-	{ name: "podup", href: localizePath("/projects/podup", locale) },
-	{ name: "helmly", href: localizePath("/projects/helmly", locale) },
-	{ name: "epistle", href: localizePath("/projects/epistle", locale) },
-	{ name: "authcore", href: localizePath("/projects/authcore", locale) },
+	{ ...link("podman"), components: [] },
+	{ ...link("podup"), components: [] },
+	{ ...link("epistle"), components: [link("epistle-panel")] },
+	{ ...link("helmly"), components: [link("helmly-agent")] },
+	{ ...link("authcore"), components: [] },
 ];
 ---
 
@@ -42,16 +45,33 @@ const projectRows = [
 				<ul class="mt-2 space-y-1">
 					{
 						projectRows.map((row, i) => (
-							<li class="flex gap-2">
-								<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">
-									{i === projectRows.length - 1 ? "└──" : "├──"}
-								</span>
-								<a
-									href={row.href}
-									class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
-								>
-									{row.name}
-								</a>
+							<li>
+								<div class="flex gap-2">
+									<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">
+										{i === projectRows.length - 1 ? "└──" : "├──"}
+									</span>
+									<a
+										href={row.href}
+										class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
+									>
+										{row.name}
+									</a>
+								</div>
+								{row.components.length > 0 && (
+									<ul class="mt-1 space-y-1">
+										{row.components.map((component) => (
+											<li class="flex gap-2">
+												<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">│   └──</span>
+												<a
+													href={component.href}
+													class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
+												>
+													{component.name}
+												</a>
+											</li>
+										))}
+									</ul>
+								)}
 							</li>
 						))
 					}
@@ -78,6 +98,15 @@ const projectRows = [
 							class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
 						>
 							{t.nav.support.toLowerCase()}
+						</a>
+					</li>
+					<li class="flex gap-2">
+						<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">├──</span>
+						<a
+							href={localizePath("/architecture", locale)}
+							class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft"
+						>
+							{t.footer.links.architecture.toLowerCase()}
 						</a>
 					</li>
 					<li class="flex gap-2">

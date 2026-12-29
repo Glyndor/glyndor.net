@@ -2,10 +2,12 @@
 import BenchmarkChart from "@/components/benchmark-chart/index.astro";
 import type { ProductBenchmarks } from "@/data/benchmarks";
 import type { Dictionary } from "@/lib/i18n";
+import type { Feature } from "@/lib/i18n/en";
+import FeatureList from "./feature-list.astro";
 
 interface Props {
 	data: {
-		features: readonly string[];
+		features: readonly Feature[];
 		benchmarks?: { highlight: string; url: string };
 	};
 	prompt: string;
@@ -16,11 +18,11 @@ interface Props {
 const { data, prompt, t, charts } = Astro.props;
 ---
 
-<div class="rise anim-at-220 mt-10">
-	<p>
-		<span class="text-accent">{prompt}</span>
+<div class="mt-10">
+	<h2>
+		<span aria-hidden="true" class="text-accent">{prompt}</span>
 		<span class="ml-2 text-foreground">cat ./{data.benchmarks ? "docs" : "features"}</span>
-	</p>
+	</h2>
 	{data.benchmarks ? (
 		<>
 			<div role="tablist" aria-label={t.common.docSection} class="mt-2 flex flex-wrap gap-1">
@@ -32,7 +34,7 @@ const { data, prompt, t, charts } = Astro.props;
 					aria-controls="section-panel-0"
 					tabindex={0}
 					data-section-tab="0"
-					class="section-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
+					class="section-tab cursor-pointer select-none border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
 				>
 					./features
 				</button>
@@ -44,23 +46,14 @@ const { data, prompt, t, charts } = Astro.props;
 					aria-controls="section-panel-1"
 					tabindex={-1}
 					data-section-tab="1"
-					class="section-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
+					class="section-tab cursor-pointer select-none border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
 				>
 					./benchmarks
 				</button>
 			</div>
 			<div class="border border-border-strong px-3 py-3">
 				<div id="section-panel-0" role="tabpanel" aria-labelledby="section-tab-0">
-					<ul class="grid gap-1 sm:grid-cols-2">
-						{data.features.map((feature, i) => (
-							<li
-								class={`stream anim-at-${280 + i * 70} group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground`}
-							>
-								<span class="text-accent transition-transform group-hover:translate-x-0.5">›</span>
-								{feature}
-							</li>
-						))}
-					</ul>
+					<FeatureList features={data.features} />
 				</div>
 				<div id="section-panel-1" role="tabpanel" aria-labelledby="section-tab-1" hidden>
 					<p class="max-w-3xl text-muted-foreground">{data.benchmarks.highlight}</p>
@@ -90,7 +83,7 @@ const { data, prompt, t, charts } = Astro.props;
 									aria-controls="chart-panel-0"
 									tabindex={0}
 									data-chart-tab="0"
-									class="chart-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
+									class="chart-tab cursor-pointer select-none border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
 								>
 									{t.common.memoryUsage}
 								</button>
@@ -102,7 +95,7 @@ const { data, prompt, t, charts } = Astro.props;
 									aria-controls="chart-panel-1"
 									tabindex={-1}
 									data-chart-tab="1"
-									class="chart-tab border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
+									class="chart-tab cursor-pointer select-none border border-b-0 border-border-strong px-3 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors aria-selected:bg-card/50 aria-selected:text-foreground"
 								>
 									{t.common.wallClockTime}
 								</button>
@@ -138,15 +131,8 @@ const { data, prompt, t, charts } = Astro.props;
 			</div>
 		</>
 	) : (
-		<ul class="mt-2 grid gap-1 sm:grid-cols-2">
-			{data.features.map((feature, i) => (
-				<li
-					class={`stream anim-at-${280 + i * 70} group flex items-baseline gap-2 px-2 py-1 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground`}
-				>
-					<span class="text-accent transition-transform group-hover:translate-x-0.5">›</span>
-					{feature}
-				</li>
-			))}
-		</ul>
+		<div class="mt-2 border border-border-strong px-3 py-3">
+			<FeatureList features={data.features} />
+		</div>
 	)}
 </div>

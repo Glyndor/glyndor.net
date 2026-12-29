@@ -1,0 +1,12 @@
+---
+import Architecture from "@/components/pages/architecture/index.astro";
+import Base from "@/layouts/base/index.astro";
+import { getDictionary } from "@/lib/i18n";
+
+const locale = "en" as const;
+const t = getDictionary(locale);
+---
+
+<Base locale={locale} title={`${t.architecture.title} — ${t.site.name}`} description={t.architecture.lead}>
+	<Architecture locale={locale} />
+</Base>

@@ -1,0 +1,30 @@
+---
+import StepList from "./step-list.astro";
+import CopyScript from "@/components/install-methods/copy-and-tabs.astro";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getDictionary(locale);
+const { steps } = t.architecture;
+---
+
+<section aria-labelledby="steps-title" class="mt-12">
+	<h2 id="steps-title" class="text-balance text-lg font-semibold text-foreground sm:text-xl">{steps.title}</h2>
+	<div class="mt-4 grid grid-cols-1 gap-x-8 gap-y-8 lg:grid-cols-2">
+		<div class="min-w-0">
+			<h3 class="text-balance font-semibold text-foreground">{steps.mail.title}</h3>
+			<p class="mt-2 text-pretty text-muted-foreground">{steps.mail.note}</p>
+			<StepList items={steps.mail.items} copy={t.home.copy} />
+		</div>
+		<div class="min-w-0">
+			<h3 class="text-balance font-semibold text-foreground">{steps.service.title}</h3>
+			<StepList items={steps.service.items} copy={t.home.copy} />
+		</div>
+	</div>
+</section>
+<CopyScript />

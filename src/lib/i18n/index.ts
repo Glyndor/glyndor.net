@@ -43,6 +43,7 @@ const routeSlugs: Record<string, Partial<Record<Locale, string>>> = {
 	support: { es: "apoyar" },
 	blog: { es: "blog" },
 	privacy: { es: "privacidad" },
+	architecture: { es: "arquitectura" },
 };
 
 function translateSegment(segment: string, locale: Locale): string {
