@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
 import { jsonLd } from "@/lib/json-ld";
 import { canonicalUrl } from "@/lib/url";
+import { postBreadcrumbLd } from "@/lib/structured-data";
 import type { CollectionEntry } from "astro:content";
 import { render } from "astro:content";
 import { getImage, Image } from "astro:assets";
@@ -62,6 +63,7 @@ const blogPostingLd = {
 ---
 
 <script type="application/ld+json" is:inline set:html={jsonLd(blogPostingLd)} />
+<script type="application/ld+json" is:inline set:html={jsonLd(postBreadcrumbLd(locale, entry.data.title, canonical, Astro.site))} />
 
 <article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
 	<a

@@ -71,12 +71,19 @@ def security_txt():
     )
 
 
+def with_metadata(path, text):
+    """The page with a title and a description unique to its path, placed before the end of its head."""
+    title = f"Glyndor test page {path}"
+    description = f"Test page for {path} of the Glyndor fixture site, which passes every check."
+    return text.replace("</head>", f"<title>{title}</title><meta name=\"description\" content=\"{description}\"></head>", 1)
+
+
 def files():
     return {
-        "index.html": page("/", "en", "/", "/es"),
-        "es.html": page("/es", "es", "/", "/es"),
-        "404.html": page("/404", "en", "", "", noindex=True),
-        "es/404.html": page("/es/404", "es", "", "", noindex=True),
+        "index.html": with_metadata("/", page("/", "en", "/", "/es")),
+        "es.html": with_metadata("/es", page("/es", "es", "/", "/es")),
+        "404.html": with_metadata("/404", page("/404", "en", "", "", noindex=True)),
+        "es/404.html": with_metadata("/es/404", page("/es/404", "es", "", "", noindex=True)),
         "_astro/a.B2Fu0zNf.css": "@view-transition{navigation:auto}.anim-at-60{animation-delay:60ms}",
         "sitemap-0.xml": sitemap("", "/es"),
         ".well-known/security.txt": security_txt(),
