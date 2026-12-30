@@ -56,6 +56,9 @@ class Accepted(unittest.TestCase):
     def test_the_viewport_of_the_site_passes(self):
         self.assertEqual(fixture.report(self, check_markup, {}), [])
 
+    def test_an_open_details_passes(self):
+        self.assertEqual(with_body(self, "<details open><summary>x</summary></details>"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

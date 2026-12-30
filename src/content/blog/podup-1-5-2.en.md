@@ -4,6 +4,7 @@ locale: en
 title: "podup 1.5.2"
 description: "podup is now validated against Podman 6.0.0 in CI, and a new daily job watches for newer packaged Podman releases."
 date: 2026-06-27
+kind: release
 project: podup
 banner: ../../assets/og/blog/podup-1-5-2.en.png
 contributors: ["Jaro-c"]

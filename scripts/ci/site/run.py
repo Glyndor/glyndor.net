@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_breaking
 import check_csp
 import check_files
 import check_headers
@@ -13,6 +14,7 @@ import check_markup
 import check_metadata
 import check_peers
 import check_redirects
+import check_rendering
 import check_retired
 import check_security
 import check_seo
@@ -33,6 +35,8 @@ CHECKS = (
     check_redirects,
     check_retired,
     check_security,
+    check_rendering,
+    check_breaking,
 )
 
 

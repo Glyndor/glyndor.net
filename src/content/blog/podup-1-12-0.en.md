@@ -4,6 +4,7 @@ locale: en
 title: "podup 1.12.0"
 description: "Fixes quadlet permissions and a cp chmod bug, makes five commands fail correctly instead of lying, and validates Podman 6.0.1 as the baseline engine."
 date: 2026-07-20
+kind: release
 project: podup
 banner: ../../assets/og/blog/podup-1-12-0.en.png
 contributors: ["Jaro-c"]

@@ -1,7 +1,7 @@
 name: version-bump
 
-# Keeps src/data/versions.json in sync with upstream GitHub releases and opens
-# a PR when a tag changes. Builds stay reproducible (no network at build time);
+# Keeps src/data/versions.json and src/data/releases.json in sync with upstream GitHub
+# releases and opens a PR when one of them changes. Builds stay reproducible (no network at build time);
 # the displayed version updates only through a reviewed PR.
 # The proposal is made by the site's app: the workflow token may not open pull requests.
 # The proposal is checked on every run, also when there is nothing new to propose.

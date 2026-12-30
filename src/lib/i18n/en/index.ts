@@ -1,6 +1,7 @@
 // English is the base language and the source of truth for every key.
 // Other locales mirror this shape (see ../es).
 import { architecture } from "./architecture";
+import { blog, changes } from "./blog";
 import { install } from "./install";
 
 export type StatusKey = "inDevelopment" | "released" | "comingSoon";
@@ -97,24 +98,8 @@ export const en = {
 		title: "Projects",
 		subtitle: "Open-source building blocks for self-hosted infrastructure.",
 	},
-	blog: {
-		title: "Blog",
-		subtitle:
-			"Releases and news from across Glyndor: new versions, fixes and the changes that affect how you run them.",
-		projectSubtitle:
-			"Releases and news about {project}: new versions, fixes and the changes that affect how you run it.",
-		empty: "No posts yet.",
-		allTopics: "All",
-		backToBlog: "Back to blog",
-		published: "Published",
-		relatedProject: "About",
-		readMore: "Read post",
-		contributors: "Contributors",
-		prevPage: "Newer",
-		nextPage: "Older",
-		page: "Page",
-		pageOfSeparator: "of",
-	},
+	blog,
+	changes,
 	notFound: {
 		title: "Page not found",
 		message: "The address does not match any page on this site.",

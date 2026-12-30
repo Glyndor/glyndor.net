@@ -26,7 +26,7 @@ describe("blogFeed", () => {
 		const xml = blogFeed("es", site, posts);
 		expect(xml).toContain("<language>es</language>");
 		expect(xml).toContain("<link>https://glyndor.net/es/blog/podup-3-0-0</link>");
-		expect(xml).toContain("<title>Glyndor — Blog</title>");
+		expect(xml).toContain("<title>Glyndor | Blog</title>");
 	});
 
 	test("an empty blog still gives a valid channel with no items", () => {

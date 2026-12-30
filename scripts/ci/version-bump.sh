@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Keeps the version file of the site in step with the latest release of each project.
+# Keeps the version file and the release list of the site in step with the releases of the projects.
 #
 #   version-bump.sh sync     rewrites FILE in place with the latest release tag of every
-#                            Glyndor repository it lists. Reads only, with GH_TOKEN. One
-#                            "<repo>: <old> -> <new>" line per change; changed=0 or
-#                            changed=1 is appended to GITHUB_OUTPUT when that is set.
+#                            Glyndor repository it lists, and adds to LIST the releases of
+#                            the programs it names. Reads only, with GH_TOKEN. One line per
+#                            change; changed=0 or changed=1 is appended to GITHUB_OUTPUT when
+#                            that is set.
 #   version-bump.sh propose  opens or updates the one pull request of this job against
-#                            develop so that it carries FILE as it is in the working tree,
+#                            develop so that it carries FILE and LIST as they are in the working tree,
 #                            as the site's app (GH_TOKEN). Each run works on its own branch,
 #                            chore/version-bump-<run id>-<attempt>; the job never deletes a
 #                            ref and never moves one that exists. The commits go through the
 #                            API, so GitHub signs them. When the pull request holds only the
-#                            job's commits and FILE, auto-merge is enabled for exactly the
+#                            job's commits and those two files, auto-merge is enabled for exactly the
 #                            head checked.
 #   version-bump.sh watch    the run with nothing to propose: judges the job's open proposal
 #                            the same way and changes nothing that qualifies. It never
@@ -28,7 +29,7 @@
 #
 # What the job guarantees: the auto-merge is enabled only for the head the job checked
 # (expectedHeadOid), and only when every commit on the branch is the job's own and the files
-# changed are exactly FILE. Every run judges the job's open proposal (a run with a new
+# changed are FILE, LIST or both, nothing else. Every run judges the job's open proposal (a run with a new
 # release proposes or updates it; a run without one watches it), so a later push by a person
 # with write access is caught by the next run: that run turns the auto-merge off and fails
 # with the reason. The merge can happen before that run if the required checks pass on the
@@ -52,32 +53,31 @@
 # Time budget: every call is capped at API_TIMEOUT seconds, and timeout sends KILL 5 s
 # after TERM, so one call takes at most API_TIMEOUT + 5 seconds (15 with the workflow's
 # API_TIMEOUT=10). The calls run one after the other. sync makes one per repository (N,
-# refused above MAX_REPOS). Every withdrawal reads the auto-merge state again right before it
+# refused above MAX_REPOS) and one per program of the release list (2). Every withdrawal reads the auto-merge state again right before it
 # (one call), and a withdrawal that fails reads it once more (one call).
-# propose makes at most 16 calls, on the path with MAX_OPEN unfit proposals whose withdrawals
-# all fail: the base ref, the base copy, the bot id, the open-proposal list, then for each of
+# propose makes at most 18 calls, on the path with MAX_OPEN unfit proposals whose withdrawals
+# all fail: the base ref, the two base copies, the bot id, the open-proposal list, then for each of
 # the MAX_OPEN proposals judged the compare, the fresh state, the withdrawal and its re-read
-# (4 + 3 * 4). The other paths: a new proposal 12 at most (base ref, base copy, bot id, list,
-# ref, commit, pull request, label, compare, fresh state, withdrawal, re-read); an update
-# with its commit 11; a refusal before the commit 9; an already-proposed pull request 9 (8
-# when its enable is refused and read again); nothing to propose 8 at most. watch makes 2
-# with no open proposal, 3 when the proposal qualifies, 6 for one withdrawn, and 14 at most
-# for MAX_OPEN unfit ones. The job has 10 minutes; 150 s of them are kept for the checkout,
-# the token and the two scripts, so the calls may take 450 s: (N + 16) * 15 <= 450, that is
-# N <= MAX_REPOS = 14. The 7 repositories today take (7 + 16) * 15 = 345 s at the worst.
+# (5 + 3 * 4), and one spare. The other paths are shorter. watch makes 2 with no open proposal,
+# 3 when the proposal qualifies, 6 for one withdrawn, and 14 at most for MAX_OPEN unfit ones.
+# The job has 10 minutes; 150 s of them are kept for the checkout, the token and the two
+# scripts, so the calls may take 450 s: (N + 2 + 18) * 15 <= 450, that is N <= MAX_REPOS = 10.
+# The 7 repositories today take (7 + 2 + 18) * 15 = 405 s at the worst.
 set -euo pipefail
 
 # The job's constants: the workflow passes FILE, REPO and the run's numbers; the script
 # accepts only these.
 JOB_REPO="Glyndor/glyndor.net"
 JOB_FILE="src/data/versions.json"
+# The releases of the programs that have a page of changes.
+LIST="src/data/releases.json"
 JOB_BASE="develop"
 JOB_BOT="glyndor-net-bot[bot]"
 # The id of GitHub's web-flow account: the committer of every commit that GitHub creates and
 # signs for an authenticated request, the app's own commits included.
 WEB_FLOW_ID=19864447
 JOB_BRANCH_RE='^chore/version-bump-[0-9]+-[0-9]+$'
-MAX_REPOS=14
+MAX_REPOS=10
 MAX_COMPARE=20
 MAX_OPEN=3
 
@@ -122,64 +122,9 @@ warn() {
 	printf '::warning::%s\n' "$1"
 }
 
-# check_file: FILE must be a JSON object of Glyndor repositories to strings
-check_file() {
-	if ! jq -e 'type == "object" and all(.[]; type == "string")
-		and all(keys_unsorted[]; test("\\AGlyndor/[A-Za-z0-9._-]+\\z")
-			and (split("/") | length == 2) and (split("/")[1] | test("\\A\\.\\.?\\z") | not))' "$FILE" >/dev/null 2>&1; then
-		fail "$FILE is not a map of Glyndor repositories to tags"
-	fi
-}
-
-sync() {
-	[ "$FILE" = "$JOB_FILE" ] || fail "FILE is not the version file"
-	check_file
-	work="$(mktemp -d)"
-	cp -- "$FILE" "$work/before"
-	local -a repos=()
-	local repo="" tag="" cur="" total=0 unread=0
-	mapfile -t repos < <(jq -r 'keys_unsorted[]' "$FILE")
-	total=${#repos[@]}
-	[ "$total" -le "$MAX_REPOS" ] || fail "the version file lists more repositories than this job may read"
-	for repo in "${repos[@]}"; do
-		tag=""
-		if ! tag="$(api "repos/$repo/releases/latest" --jq '.tag_name // empty' 2>"$work/rel.err")"; then
-			tag=""
-			# A project with no published release answers 404: that is normal, not a failed read.
-			if grep -qF 'HTTP 404' "$work/rel.err"; then
-				printf '%s: has no published release; its version stays as it is\n' "$repo"
-				continue
-			fi
-		fi
-		if [ -z "$tag" ]; then
-			unread=$((unread + 1))
-			warn "$repo: no latest release could be read"
-			continue
-		fi
-		if ! [[ "$tag" =~ $TAG_RE ]]; then
-			warn "$repo: the latest tag is not a version this page shows"
-			continue
-		fi
-		cur="$(jq -r --arg r "$repo" '.[$r]' "$FILE")"
-		if [ "$tag" != "$cur" ]; then
-			tmp="$(mktemp "$FILE.XXXXXX")"
-			jq --tab --arg r "$repo" --arg t "$tag" '.[$r] = $t' "$FILE" >"$tmp"
-			mv -- "$tmp" "$FILE"
-			tmp=""
-			printf '%s: %s -> %s\n' "$repo" "$cur" "$tag"
-		fi
-	done
-	if [ "$total" -gt 0 ] && [ "$unread" -eq "$total" ]; then
-		fail "no release could be read: the token or the network, not the projects"
-	fi
-	local changed=0
-	if ! cmp -s -- "$work/before" "$FILE"; then
-		changed=1
-	fi
-	if [ -n "${GITHUB_OUTPUT:-}" ]; then
-		printf 'changed=%s\n' "$changed" >>"$GITHUB_OUTPUT"
-	fi
-}
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/version-bump-sync.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/version-bump-sync.sh"
 
 # bot_id: the numeric id of the app (BOT), read once through the API into BOT_ID
 bot_id() {
@@ -204,11 +149,18 @@ job_checks() {
 	[ "$BASE" = "$JOB_BASE" ] || fail "BASE is not the branch this job proposes against"
 }
 
-# copy_of REF OUTFILE: the version file as it is at REF, read through the API
+# copy_of REF NAME OUTFILE: the file NAME as it is at REF, read through the API
 copy_of() {
 	local b64=""
-	b64="$(api "repos/$REPO/contents/$FILE?ref=$1" --jq .content)" || fail "reading $FILE failed"
-	printf '%s' "$b64" | base64 -d >"$2" 2>/dev/null || fail "reading $FILE failed"
+	b64="$(api "repos/$REPO/contents/$2?ref=$1" --jq .content)" || fail "reading $2 failed"
+	printf '%s' "$b64" | base64 -d >"$3" 2>/dev/null || fail "reading $2 failed"
+}
+
+# same_as REF PREFIX: whether both files of the tree are the ones at REF
+same_as() {
+	copy_of "$1" "$FILE" "$work/$2-file"
+	copy_of "$1" "$LIST" "$work/$2-list"
+	cmp -s -- "$work/$2-file" "$FILE" && cmp -s -- "$work/$2-list" "$LIST"
 }
 
 # label NUMBER: the proposal the job opened carries the type:deps label (adding it twice is not an error)
@@ -275,6 +227,15 @@ compare_branch() {
 	CMP_READ=1
 }
 
+# only_job_files: the compared files are FILE, LIST or both, and at least one of them
+only_job_files() {
+	local name=""
+	[ -n "$CMP_FILES" ] || return 1
+	while IFS= read -r name; do
+		[ "$name" = "$FILE" ] || [ "$name" = "$LIST" ] || return 1
+	done <<<"$CMP_FILES"
+}
+
 # judge: JUDGE is the reason the compared proposal does not qualify, empty when it does
 judge() {
 	JUDGE=""
@@ -284,19 +245,21 @@ judge() {
 		JUDGE="holds more than $MAX_COMPARE commits; close the proposal (the next run opens a fresh one)"
 	elif [ "$CMP_OWN" != 1 ]; then
 		JUDGE="holds a commit this job did not make; remove that commit or close the proposal (the next run opens a fresh one)"
-	elif [ "$CMP_FILES" != "$FILE" ]; then
-		JUDGE="holds a file other than the version file; remove that file or close the proposal (the next run opens a fresh one)"
+	elif ! only_job_files; then
+		JUDGE="holds a file other than the version file and the release list; remove that file or close the proposal (the next run opens a fresh one)"
 	fi
 }
 
-# commit EXPECTED_HEAD BRANCH: commits FILE on BRANCH through the API, signed by GitHub;
+# commit EXPECTED_HEAD BRANCH: commits FILE and LIST on BRANCH through the API, signed by GitHub;
 # the new commit's id is left in COMMIT_OID
 commit() {
-	local msg="" b64="" payload="" resp="" oid=""
+	local msg="" b64="" list64="" payload="" resp="" oid=""
 	bot_id
 	msg="$(printf 'Signed-off-by: %s <%s+%s@users.noreply.github.com>' "$BOT" "$BOT_ID" "$BOT")"
 	b64="$(base64 -w0 <"$FILE")"
+	list64="$(base64 -w0 <"$LIST")"
 	payload="$(jq -n \
+		--arg list "$LIST" --rawfile listed <(printf '%s' "$list64") \
 		--arg repo "$REPO" --arg branch "$2" --arg head "$1" \
 		--arg file "$FILE" --arg contents "$b64" --arg msg "$msg" \
 		'{
@@ -305,7 +268,7 @@ commit() {
 				branch: { repositoryNameWithOwner: $repo, branchName: $branch },
 				expectedHeadOid: $head,
 				message: { headline: "chore: bump project versions", body: $msg },
-				fileChanges: { additions: [{ path: $file, contents: $contents }] }
+				fileChanges: { additions: [{ path: $file, contents: $contents }, { path: $list, contents: $listed }] }
 			} }
 		}')"
 	resp="$(printf '%s\n' "$payload" | api graphql --input -)" || fail "the commit on $2 failed"
@@ -466,7 +429,7 @@ new_proposal() {
 	commit "$1" "$BRANCH"
 	pr="$(api -X POST "repos/$REPO/pulls" -f head="$BRANCH" -f base="$BASE" \
 		-f title="chore: bump project versions" \
-		-f body="Sync of src/data/versions.json with the latest release of each project." \
+		-f body="Sync of src/data/versions.json and src/data/releases.json with the releases of each project." \
 		--jq '[.number, .node_id] | @tsv')" || fail "opening the pull request failed"
 	[[ "$pr" =~ $re ]] || fail "opening the pull request failed"
 	n="${BASH_REMATCH[1]}"
@@ -479,8 +442,7 @@ new_proposal() {
 # update_proposal NUMBER BRANCH HEAD NODE_ID AUTO: the job's open proposal, as listed
 update_proposal() {
 	local n="$1" ref="$2" hsha="$3" nid="$4" auto="$5"
-	copy_of "$hsha" "$work/branch"
-	if cmp -s -- "$work/branch" "$FILE"; then
+	if same_as "$hsha" branch; then
 		auto_merge "$n" "$nid" "$ref" "$hsha" "$hsha" "$auto"
 		printf 'already proposed in #%s\n' "$n"
 		exit 0
@@ -503,14 +465,16 @@ propose() {
 	BRANCH="chore/version-bump-$run_id-$attempt"
 	[[ "$BRANCH" =~ $JOB_BRANCH_RE ]] || fail "BRANCH is not a branch this job may write"
 	[ -f "$FILE" ] || fail "$FILE is absent"
+	[ -f "$LIST" ] || fail "$LIST is absent"
 
 	work="$(mktemp -d)"
 	local base_sha=""
 	base_sha="$(api "repos/$REPO/git/ref/heads/$BASE" --jq .object.sha)" || fail "reading $BASE failed"
 	[[ "$base_sha" =~ $SHA_RE ]] || fail "reading $BASE failed"
-	copy_of "$base_sha" "$work/base"
+	local unchanged=0
+	same_as "$base_sha" base && unchanged=1
 	list_mine
-	if cmp -s -- "$work/base" "$FILE"; then
+	if [ "$unchanged" = 1 ]; then
 		review_open
 		printf 'nothing to propose\n'
 		exit 0

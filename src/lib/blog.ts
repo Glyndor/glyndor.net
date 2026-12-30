@@ -1,23 +1,44 @@
 import { getCollection } from "astro:content";
+import releases from "@/data/releases.json";
 import type { Locale } from "@/lib/i18n";
+import {
+	anchorOf,
+	type ChangeProgram,
+	hasOwnPage,
+	needsAction,
+	versionOf,
+	withNotes,
+} from "@/lib/releases";
 
-export async function getPostsByLocale(locale: Locale, project?: string) {
-	const entries = await getCollection(
-		"blog",
-		(entry) => entry.data.locale === locale && (!project || entry.data.project === project),
-	);
-	return entries
-		.map((entry) => ({ slug: entry.data.urlSlug, data: entry.data }))
-		.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-}
-
-// Distinct project slugs with at least one post in this locale, in the
-// order the /blog filter row should list them.
-export async function getBlogProjects(locale: Locale): Promise<string[]> {
+async function entriesOf(locale: Locale) {
 	const entries = await getCollection("blog", (entry) => entry.data.locale === locale);
-	const projects = new Set<string>();
-	for (const entry of entries) {
-		if (entry.data.project) projects.add(entry.data.project);
-	}
-	return Array.from(projects).sort();
+	return entries.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 }
+
+// The posts that have their own page, newest first.
+export async function getPagePosts(locale: Locale) {
+	const entries = await entriesOf(locale);
+	return entries
+		.filter((entry) => hasOwnPage(entry.data))
+		.map((entry) => ({ slug: entry.data.urlSlug, data: entry.data, entry }));
+}
+
+// Every published version of a program, newest first, with its note when the
+// site has one.
+export async function getReleases(locale: Locale, program: ChangeProgram) {
+	const entries = await entriesOf(locale);
+	const notes = entries
+		.filter((entry) => entry.data.kind === "release" && entry.data.project === program)
+		.map((entry) => ({
+			version: versionOf(entry.data.urlSlug, program),
+			date: entry.data.date.toISOString().slice(0, 10),
+			needsAction: needsAction(entry.body ?? ""),
+			entry,
+		}));
+	return withNotes(releases[program], notes).map((release) => ({
+		...release,
+		anchor: anchorOf(release.version),
+	}));
+}
+
+export type Release = Awaited<ReturnType<typeof getReleases>>[number];

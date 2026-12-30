@@ -4,6 +4,8 @@ locale: es
 title: "podup 7.2.0"
 description: "Salida por dominio, un perfil endurecido y severidades en audit; 7.0 cambió los builds multiplataforma y el entorno de Quadlet."
 date: 2026-12-25
+kind: release
+ownPage: true
 project: podup
 ---
 

@@ -16,7 +16,7 @@ export function blogFeed(
 ): string {
 	const t = getDictionary(locale);
 	return buildRss({
-		title: `${t.site.name} — ${t.blog.title}`,
+		title: `${t.site.name} | ${t.blog.title}`,
 		link: canonicalUrl(localizePath("/blog", locale), site),
 		description: t.blog.subtitle,
 		language: locale,

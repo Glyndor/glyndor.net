@@ -1,39 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { listingHead } from "../page-title";
+import { changePrograms } from "../releases";
 import { getDictionary, locales } from ".";
 
-describe("project listing subtitle", () => {
+describe("page of changes description for search", () => {
 	for (const locale of locales) {
-		test(`${locale}: names the project, differs from the unfiltered subtitle and reaches the description`, () => {
+		test(`${locale}: names the program and has 70 to 155 characters for each one`, () => {
 			const t = getDictionary(locale);
-			expect(t.blog.projectSubtitle).toContain("{project}");
-			const subtitle = t.blog.projectSubtitle.replace("{project}", "podup");
-			expect(subtitle).toContain("podup");
-			expect(subtitle).not.toBe(t.blog.subtitle);
-			const head = listingHead({
-				title: t.blog.title,
-				siteName: t.site.name,
-				subtitle,
-				pageWord: t.blog.page,
-				ofWord: t.blog.pageOfSeparator,
-				current: 2,
-				last: 3,
-				project: "podup",
-			});
-			expect(head.description).toBe(
-				`${subtitle} ${t.blog.page} 2 ${t.blog.pageOfSeparator} 3.`,
-			);
-		});
-	}
-});
-
-describe("project listing description for search", () => {
-	for (const locale of locales) {
-		test(`${locale}: the filtered subtitle has 70 to 155 characters`, () => {
-			const t = getDictionary(locale);
-			const length = t.blog.projectSubtitle.replace("{project}", "podup").length;
-			expect(length).toBeGreaterThanOrEqual(70);
-			expect(length).toBeLessThanOrEqual(155);
+			expect(t.changes.lead).toContain("{program}");
+			for (const program of changePrograms) {
+				const lead = t.changes.lead.replaceAll("{program}", program);
+				expect(lead).toContain(program);
+				expect(lead.length).toBeGreaterThanOrEqual(70);
+				expect(lead.length).toBeLessThanOrEqual(155);
+			}
 		});
 	}
 });

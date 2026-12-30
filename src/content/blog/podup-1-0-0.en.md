@@ -4,12 +4,13 @@ locale: en
 title: "podup 1.0.0"
 description: "The first stable release: the public library API is frozen for 1.0, with TOCTOU/XDG, ulimit, and Quadlet secret-sanitization fixes, and signed releases."
 date: 2026-06-16
+kind: release
 project: podup
 banner: ../../assets/og/blog/podup-1-0-0.en.png
 contributors: ["Jaro-c"]
 ---
 
-podup 1.0.0 is out — the first stable release. A few things worth calling out:
+podup 1.0.0 is out, the first stable release. A few things worth calling out:
 
 - The public library API is now stabilized for 1.0: the surface is frozen.
 - Security fixes: a staging TOCTOU + XDG check, ulimit validation, and Quadlet secret sanitization.

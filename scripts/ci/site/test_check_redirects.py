@@ -7,6 +7,8 @@ import fixture
 ROOT = Path(__file__).resolve().parents[3]
 REAL = (ROOT / "public" / "_redirects").read_bytes().decode("ascii")
 RULE = check_redirects.RULES[0]
+# A file that holds every rule of the list once, so that a finding is about the added or removed line alone.
+ALL = "\n".join(check_redirects.RULES)
 NOT_IN_LIST = "not in the list of the site; add it to RULES in check_redirects.py"
 MISSING = f"_redirects: the rule {RULE} is missing"
 HOSTILE = (
@@ -49,19 +51,20 @@ class Redirects(unittest.TestCase):
     def test_a_hostile_line_next_to_the_rule_is_not_in_the_list(self):
         for line in HOSTILE:
             with self.subTest(line=line):
-                self.assertEqual(run(self, f"{RULE}\n{line}\n"), [f"_redirects:2: {NOT_IN_LIST}"])
+                self.assertEqual(run(self, f"{ALL}\n{line}\n"), [f"_redirects:{len(check_redirects.RULES) + 1}: {NOT_IN_LIST}"])
 
     def test_the_rule_written_twice_fails(self):
         self.assertEqual(
-            run(self, f"{RULE}\n{RULE}\n"),
+            run(self, f"{ALL}\n{RULE}\n"),
             [f"_redirects: the rule {RULE} is there 2 times, not once"],
         )
 
     def test_the_rule_missing_fails(self):
-        self.assertEqual(run(self, "# only a comment\n"), [MISSING])
+        self.assertEqual(run(self, "# only a comment\n")[0], MISSING)
+        self.assertEqual(len(run(self, "# only a comment\n")), len(check_redirects.RULES))
 
     def test_the_file_missing_fails(self):
-        self.assertEqual(run(self, None), [MISSING])
+        self.assertEqual(len(run(self, None)), len(check_redirects.RULES))
 
     def test_a_non_ascii_look_alike_fails(self):
         self.assertEqual(
@@ -70,10 +73,10 @@ class Redirects(unittest.TestCase):
         )
 
     def test_a_tab_instead_of_the_blank_passes(self):
-        self.assertEqual(run(self, RULE.replace(" ", "\t") + "\n"), [])
+        self.assertEqual(run(self, ALL.replace(" ", "\t") + "\n"), [])
 
     def test_blank_runs_are_folded_and_comments_pass(self):
-        self.assertEqual(run(self, f"# the site\n   {RULE.replace(' ', '   ')}   \n"), [])
+        self.assertEqual(run(self, f"# the site\n   {ALL.replace(' ', '   ')}   \n"), [])
 
     def test_crlf_fails(self):
         self.assertEqual(

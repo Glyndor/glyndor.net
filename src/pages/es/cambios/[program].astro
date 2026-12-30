@@ -1,0 +1,22 @@
+---
+import Changes from "@/components/pages/changes/index.astro";
+import Base from "@/layouts/base/index.astro";
+import { getDictionary } from "@/lib/i18n";
+import { changePrograms, type ChangeProgram } from "@/lib/releases";
+
+export function getStaticPaths() {
+	return changePrograms.map((program) => ({ params: { program } }));
+}
+
+const locale = "es" as const;
+const t = getDictionary(locale);
+const program = Astro.params.program as ChangeProgram;
+---
+
+<Base
+	locale={locale}
+	title={`${t.changes.title.replace("{program}", program)} | ${t.site.name}`}
+	description={t.changes.lead.replace("{program}", program)}
+>
+	<Changes locale={locale} program={program} />
+</Base>

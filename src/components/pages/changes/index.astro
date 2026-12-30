@@ -1,0 +1,78 @@
+---
+import CopyAndTabs from "@/components/install-methods/copy-and-tabs.astro";
+import { getReleases } from "@/lib/blog";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+import { jsonLd } from "@/lib/json-ld";
+import { type ChangeProgram, groupByMajor } from "@/lib/releases";
+import { postBreadcrumbLd } from "@/lib/structured-data";
+import { canonicalUrl } from "@/lib/url";
+import Listed from "./listed.astro";
+import Release from "./release.astro";
+
+interface Props {
+	locale: Locale;
+	program: ChangeProgram;
+}
+
+const { locale, program } = Astro.props;
+const t = getDictionary(locale);
+const title = t.changes.title.replace("{program}", program);
+const releases = await getReleases(locale, program);
+const groups = groupByMajor(releases);
+const hasCode = releases.some(
+	({ note }) => note && !note.entry.data.ownPage && note.entry.body?.includes("```"),
+);
+const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
+---
+
+<script type="application/ld+json" is:inline set:html={jsonLd(postBreadcrumbLd(locale, title, canonical, Astro.site))} />
+
+<article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 sm:text-[15px] lg:px-16 xl:px-24">
+	<a
+		href={localizePath("/blog", locale)}
+		class="rise group inline-block cursor-pointer py-px text-muted-foreground transition-colors hover:text-foreground"
+	>
+		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground"># {t.blog.backToBlog}</span>
+	</a>
+
+	<p class="rise anim-at-60 mt-6">
+		<span class="text-accent">guest@glyndor:~$</span>
+		<span class="ml-2 text-foreground">cat ./changes/{program}.md</span>
+	</p>
+
+	<div class="mt-4 max-w-[68ch]">
+		<h1 class="text-balance text-3xl font-semibold text-foreground sm:text-4xl">{title}</h1>
+		<p class="mt-4 text-pretty text-muted-foreground">{t.changes.lead.replace("{program}", program)}</p>
+		<p class="mt-2">
+			<a
+				href={localizePath(`/projects/${program}`, locale)}
+				class="cursor-pointer text-accent underline underline-offset-4 transition-colors hover:no-underline"
+			>
+				{t.blog.relatedProject} {program}
+			</a>
+		</p>
+
+		<div class="mt-8">
+			{
+				groups.map((group, index) => (
+					<details class="border-t border-border-strong" open={index === 0}>
+						<summary class="cursor-pointer select-none py-3 text-foreground hover:bg-accent-soft active:bg-accent-soft">
+							{t.changes.majorGroup.replace("{major}", group.major).replace("{count}", String(group.items.length))}
+						</summary>
+						<div>
+							{group.items.map((release) =>
+								release.note ? (
+									<Release locale={locale} program={program} release={release} note={release.note} />
+								) : (
+									<Listed locale={locale} program={program} release={release} />
+								),
+							)}
+						</div>
+					</details>
+				))
+			}
+		</div>
+	</div>
+</article>
+{hasCode && <CopyAndTabs />}

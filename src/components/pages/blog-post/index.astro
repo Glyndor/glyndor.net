@@ -7,17 +7,32 @@ import { postBreadcrumbLd } from "@/lib/structured-data";
 import type { CollectionEntry } from "astro:content";
 import { render } from "astro:content";
 import { getImage, Image } from "astro:assets";
+import { toSegments } from "@/lib/prose";
+import Prose from "./prose.astro";
+import Toc from "./toc.astro";
+import PostFooter from "./post-footer.astro";
+import type { NextLink } from "@/lib/releases/next";
 
 interface Props {
 	locale: Locale;
 	slug: string;
 	entry: CollectionEntry<"blog">;
+	next: NextLink[];
 }
 
-const { locale, slug, entry } = Astro.props;
+const { locale, slug, entry, next } = Astro.props;
 const t = getDictionary(locale);
 const prompt = "guest@glyndor:~$";
-const { Content } = await render(entry);
+const { headings } = await render(entry);
+const sections = headings.filter((heading) => heading.depth === 2);
+const segments = toSegments(entry.rendered?.html ?? "", {
+	labels: { note: t.blog.note, warning: t.blog.warning, table: t.blog.table },
+	source: entry.body,
+});
+// The first paragraph leads the text; a post that opens with a heading is led by its description.
+const first = segments[0];
+const hasLead = first?.type === "html" && first.html.startsWith("<p>");
+if (hasLead && first.type === "html") first.html = first.html.replace("<p>", '<p class="lead">');
 // timeZone: "UTC" -- see blog-index for why.
 const dateFormatter = new Intl.DateTimeFormat(locale, {
 	year: "numeric",
@@ -36,7 +51,7 @@ const blogPostingLd = {
 	headline: entry.data.title,
 	description: entry.data.description,
 	datePublished: entry.data.date.toISOString(),
-	dateModified: entry.data.date.toISOString(),
+	dateModified: (entry.data.updated ?? entry.data.date).toISOString(),
 	inLanguage: locale,
 	url: canonical,
 	mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
@@ -68,7 +83,7 @@ const blogPostingLd = {
 <article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
 	<a
 		href={localizePath("/blog", locale)}
-		class="rise group inline-block py-px text-muted-foreground transition-colors hover:text-foreground"
+		class="rise group inline-block cursor-pointer py-px text-muted-foreground transition-colors hover:text-foreground"
 	>
 		<span class="text-accent">$</span> cd .. <span class="text-muted-foreground"
 			># {t.blog.backToBlog}</span
@@ -80,62 +95,108 @@ const blogPostingLd = {
 		<span class="ml-2 text-foreground">cat ./blog/{slug}.md</span>
 	</p>
 
-	<div class="rise anim-at-100 mt-4 max-w-2xl">
-		<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-			{t.blog.published} {dateFormatter.format(entry.data.date)}
+	<div class="post-grid mt-4">
+		<div class="min-w-0 max-w-[68ch]">
+			<header class="rise anim-at-100">
+				<p class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+					<span>
+						{t.blog.published}{" "}
+						<time datetime={entry.data.date.toISOString().slice(0, 10)}>{dateFormatter.format(entry.data.date)}</time>
+					</span>
+					{
+						entry.data.updated && (
+							<span>
+								· {t.blog.updated}{" "}
+								<time datetime={entry.data.updated.toISOString().slice(0, 10)}>
+									{dateFormatter.format(entry.data.updated)}
+								</time>
+							</span>
+						)
+					}
+					{
+						entry.data.project && (
+							<span>
+								· {t.blog.relatedProject}{" "}
+								<a
+									href={localizePath(`/projects/${entry.data.project}`, locale)}
+									class="cursor-pointer text-accent underline underline-offset-4 transition-colors hover:no-underline"
+								>
+									{entry.data.project}
+								</a>
+							</span>
+						)
+					}
+				</p>
+				<h1 class="mt-3 text-balance text-3xl font-semibold sm:text-4xl">{entry.data.title}</h1>
+				{
+					entry.data.contributors && entry.data.contributors.length > 0 && (
+						<p class="mt-2 text-xs text-muted-foreground">
+							{t.blog.contributors}{" "}
+							{entry.data.contributors.map((username, i) => (
+								<>
+									{i > 0 && ", "}
+									<a
+										href={`https://github.com/${username.replace(/\[bot\]$/, "")}`}
+										target="_blank" rel="noopener"
+										class="cursor-pointer text-accent underline underline-offset-4 transition-colors hover:no-underline"
+									>
+										{username}
+									</a>
+								</>
+							))}
+						</p>
+					)
+				}
+			</header>
+
 			{
-				entry.data.project && (
-					<>
-						<span class="text-muted-foreground">·</span>
-						{t.blog.relatedProject}{" "}
-						<a
-							href={localizePath(`/projects/${entry.data.project}`, locale)}
-							class="text-accent underline underline-offset-4 transition-colors hover:no-underline"
-						>
-							{entry.data.project}
-						</a>
-					</>
+				entry.data.banner && (
+					<div class="rise anim-at-140 mt-4 overflow-hidden border border-border-strong">
+						<Image
+							src={entry.data.banner}
+							alt=""
+							width={1200}
+							height={630}
+							priority
+							class="h-auto w-full"
+						/>
+					</div>
 				)
 			}
-		</p>
-		<h1 class="mt-3 text-3xl font-semibold sm:text-4xl">{entry.data.title}</h1>
+
+			{!hasLead && <p class="prose-lead mt-6">{entry.data.description}</p>}
+
+			{
+				sections.length > 0 && (
+					<details class="mt-6 border border-border-strong lg:hidden">
+						<summary class="cursor-pointer select-none px-3 py-2 text-foreground hover:bg-accent-soft">
+							{t.blog.onThisPage}
+						</summary>
+						<nav aria-label={t.blog.onThisPage} class="border-t border-border-strong px-3 py-2">
+							<Toc headings={sections} />
+						</nav>
+					</details>
+				)
+			}
+
+			<div class="rise anim-at-200 mt-8">
+				<Prose segments={segments} copyLabel={t.blog.copyCode} />
+			</div>
+
+			<PostFooter locale={locale} next={next} />
+		</div>
+
 		{
-			entry.data.contributors && entry.data.contributors.length > 0 && (
-				<p class="mt-2 text-xs text-muted-foreground">
-					{t.blog.contributors}{" "}
-					{entry.data.contributors.map((username, i) => (
-						<>
-							{i > 0 && ", "}
-							<a
-								href={`https://github.com/${username.replace(/\[bot\]$/, "")}`}
-								target="_blank" rel="noopener"
-								class="text-accent underline underline-offset-4 transition-colors hover:no-underline"
-							>
-								{username}
-							</a>
-						</>
-					))}
-				</p>
+			sections.length > 0 && (
+				<div class="hidden lg:block">
+					<nav aria-label={t.blog.onThisPage} class="post-toc">
+						<p class="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t.blog.onThisPage}</p>
+						<div class="mt-2 text-xs">
+							<Toc headings={sections} />
+						</div>
+					</nav>
+				</div>
 			)
 		}
-	</div>
-
-	{
-		entry.data.banner && (
-			<div class="rise anim-at-140 mt-4 max-w-2xl overflow-hidden border border-border-strong">
-				<Image
-					src={entry.data.banner}
-					alt=""
-					width={1200}
-					height={630}
-					priority
-					class="h-auto w-full"
-				/>
-			</div>
-		)
-	}
-
-	<div class="post-content rise anim-at-200 mt-8 max-w-2xl text-pretty">
-		<Content />
 	</div>
 </article>
