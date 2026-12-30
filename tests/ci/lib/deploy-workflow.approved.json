@@ -74,6 +74,10 @@
       "env": {
         "WRANGLER_SEND_METRICS": "false"
       },
+      "environment": {
+        "name": "production",
+        "url": "https://glyndor.net"
+      },
       "name": "Deploy",
       "needs": "build",
       "outputs": {

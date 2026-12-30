@@ -7,6 +7,7 @@ PAGES = frozenset(
     {
         "404.html",
         "architecture.html",
+        "install.html",
         "blog/2.html",
         "blog/3.html",
         "blog/4.html",
@@ -56,6 +57,7 @@ PAGES = frozenset(
         "es/404.html",
         "es/apoyar.html",
         "es/arquitectura.html",
+        "es/instalar.html",
         "es/blog/2.html",
         "es/blog/3.html",
         "es/blog/4.html",

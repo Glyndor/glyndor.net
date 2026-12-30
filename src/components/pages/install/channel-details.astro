@@ -1,0 +1,61 @@
+---
+import CommandBlock from "./command-block.astro";
+import ChevronDown from "@/components/icons/chevron-down/index.astro";
+import type { Channel } from "@/data/channels";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	channel: Channel;
+	locale: Locale;
+}
+
+// Closed at first. Its text is in the HTML either way, so search engines and assistants read it.
+const { channel, locale } = Astro.props;
+const t = getDictionary(locale);
+const text = t.install.channels[channel.id];
+const labels = t.install.labels;
+---
+
+<details class="group mt-1 min-w-0 sm:pl-13 lg:col-span-5 lg:col-start-1 lg:row-start-2 lg:self-start lg:open:col-span-12 lg:open:row-start-3">
+	<summary class="inline-flex cursor-pointer select-none list-none items-center gap-1.5 py-1.5 text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft [&::-webkit-details-marker]:hidden">
+		<ChevronDown class="size-3.5 shrink-0 -rotate-90 transition-transform group-open:rotate-0" />
+		<span>{labels.details}<span class="sr-only">: {channel.label}</span></span>
+	</summary>
+	<div class="min-w-0 pb-2 pt-3">
+		{text.notes && <p class="mb-4 max-w-prose text-pretty text-muted-foreground">{text.notes}</p>}
+		<div class="grid max-w-3xl gap-y-6">
+			<div class="min-w-0">
+				<h3 class="font-semibold text-foreground">{labels.packages}</h3>
+				<p class="mt-2 max-w-prose text-pretty text-muted-foreground">{text.packages}</p>
+				<h3 class="mt-6 font-semibold text-foreground">{labels.updates}</h3>
+				<p class="mt-2 max-w-prose text-pretty text-muted-foreground">{text.updates}</p>
+				<p class="mt-6 wrap-anywhere text-muted-foreground">
+					{labels.repository}:{" "}
+					<a href={channel.repository} class="text-foreground underline underline-offset-4 hover:text-accent active:bg-accent-soft">
+						{channel.repository.replace("https://", "")}
+					</a>
+				</p>
+			</div>
+			<div class="min-w-0">
+				<h3 class="font-semibold text-foreground">{labels.check}</h3>
+				<p class="mt-2 max-w-prose text-pretty text-muted-foreground">{text.check}</p>
+				{
+					channel.fingerprint && (
+						<p class="mt-2 text-muted-foreground">
+							{labels.fingerprint}:{" "}
+							<code class="wrap-anywhere font-mono text-foreground">{channel.fingerprint}</code>
+						</p>
+					)
+				}
+				{
+					channel.checks.map((command, i) => (
+						<div class="mt-2">
+							<CommandBlock command={command} label={`${t.home.copy}: ${channel.label}, ${labels.check} ${i + 1}`} />
+						</div>
+					))
+				}
+			</div>
+		</div>
+	</div>
+</details>

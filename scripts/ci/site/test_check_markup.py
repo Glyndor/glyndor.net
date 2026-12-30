@@ -23,6 +23,17 @@ class Markup(unittest.TestCase):
             ],
         )
 
+    def test_the_radio_group_of_the_install_page_passes(self):
+        body = (
+            '<fieldset><legend>Program</legend><input type="radio" name="program" value="podup" checked id="program-podup">'
+            '<label for="program-podup">podup</label></fieldset>'
+        )
+        self.assertEqual(with_body(self, body), [])
+
+    def test_an_input_attribute_outside_the_radio_group_fails(self):
+        errors = with_body(self, '<input type="text" formaction="/x">')
+        self.assertEqual(errors, ["index.html: attribute formaction on <input> is not in the list of the site"])
+
     def test_a_referrer_meta_fails(self):
         errors = replaced(self, "</head>", '<meta name="referrer" content="unsafe-url"></head>')
         self.assertEqual(errors, ['index.html: meta name "referrer" is not in the list of the site'])

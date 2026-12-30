@@ -1,0 +1,34 @@
+---
+import { programIds } from "@/data/channels";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getDictionary(locale);
+---
+
+<!-- A native radio group, shown only where :has() can act on it (global.css). Each radio sits alone
+     with its label in a wrapper: a peer-checked class styles every later sibling, so three radios
+     side by side would mark more than the chosen one. -->
+<fieldset class="program-choice mt-6">
+	<legend class="mb-2 text-muted-foreground sm:float-left sm:mb-0 sm:mr-3 sm:py-1.5">{t.install.program.legend}</legend>
+	<div class="flex flex-wrap gap-2">
+		{
+			programIds.map((id, i) => (
+				<div>
+					<input type="radio" name="program" id={`program-${id}`} value={id} checked={i === 0} class="peer sr-only" />
+					<label
+						for={`program-${id}`}
+						class="block cursor-pointer select-none border border-b-2 border-border-strong px-3 py-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-foreground active:bg-surface peer-checked:border-b-accent peer-checked:bg-card peer-checked:font-bold peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent forced-colors:peer-checked:bg-[Highlight] forced-colors:peer-checked:text-[HighlightText] forced-colors:peer-checked:forced-color-adjust-none forced-colors:peer-focus-visible:outline-[CanvasText]"
+					>
+						{id}
+					</label>
+				</div>
+			))
+		}
+	</div>
+</fieldset>

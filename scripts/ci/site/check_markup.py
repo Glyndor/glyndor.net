@@ -12,7 +12,8 @@ ELEMENTS = frozenset(
     """
     a article body button code dd details div dl dt footer h1 h2 head header html img li link main meta
     nav p path pre rect script section span strong summary svg table tbody td th thead title tr ul
-    h3 h4 ol em b i blockquote br hr kbd time figure figcaption small sup sub del ins caption
+    fieldset legend label input
+    h3 h4 ol em b i blockquote br wbr hr kbd time figure figcaption small sup sub del ins caption
     """.split()
 )
 # The only elements an svg may hold: a browser reads the content of any other one in foreign content.
@@ -42,11 +43,14 @@ ATTRIBUTES = {
     "a": {"href", "hreflang", "rel", "target"},
     "button": {"type", "data-chart-tab", "data-copy", "data-install-tab", "data-section-tab"},
     "details": {"data-language-menu"},
+    "div": {"data-program"},
+    "input": {"type", "name", "value", "checked"},
+    "label": {"for"},
     "img": {"src", "alt", "width", "height", "sizes", "srcset", "loading", "decoding", "fetchpriority"},
     "link": {"rel", "href", "hreflang", "type", "sizes", "crossorigin", "as", "media"},
     "meta": {"charset", "name", "content", "property", "http-equiv"},
     "ol": {"start"},
-    "p": {"data-copied"},
+    "p": {"data-copied", "data-copy-failed", "data-program"},
     "path": SVG,
     "rect": SVG,
     "script": {"src", "type", "defer", "integrity", "crossorigin", "data-cf-beacon"},

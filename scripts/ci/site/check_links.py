@@ -16,7 +16,12 @@ INSTALL_COMMAND = re.compile(r"\b(?:curl|wget)\b[^<>\"]*")
 URL = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"|;&<>()`]+", re.IGNORECASE)
 PACKAGE_HOSTS = ("apt.glyndor.net", "rpm.glyndor.net", "pacman.glyndor.net")
 INSTALL_PATH = re.compile(r"/install/[a-z0-9-]+")
-KEY_PATHS = ("/glyndor-archive-keyring.deb", "/glyndor-pacman-key.asc")
+KEY_PATHS = (
+    "/glyndor-archive-keyring.deb",
+    "/glyndor-archive-keyring.deb.asc",
+    "/glyndor-rpm-key.asc",
+    "/glyndor-pacman-key.asc",
+)
 REDIRECT_PATH = re.compile(r"/[a-z0-9-]+/install/(?:unix|windows|apt)")
 
 ATTRIBUTES = {
