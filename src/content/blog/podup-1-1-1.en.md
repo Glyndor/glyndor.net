@@ -4,6 +4,7 @@ locale: en
 title: "podup 1.1.1"
 description: "Healthchecks are now driven on-demand, so up --wait works correctly without systemd present."
 date: 2026-06-20
+kind: release
 project: podup
 banner: ../../assets/og/blog/podup-1-1-1.en.png
 contributors: ["Jaro-c"]

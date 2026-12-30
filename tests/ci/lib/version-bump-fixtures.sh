@@ -13,6 +13,7 @@ V_OLD=$'{\n\t"Glyndor/podup": "v3.4.1"\n}'
 V_NEW=$'{\n\t"Glyndor/podup": "v3.4.2"\n}'
 V_TWO=$'{\n\t"Glyndor/podup": "v3.4.1",\n\t"Glyndor/epistle": "v0.3.4"\n}'
 V_BRANCH=$'{\n\t"Glyndor/podup": "v3.4.0"\n}'
+L_ONE=$'{\n\t"podup": [\n\t\t{\n\t\t\t"date": "2026-08-01",\n\t\t\t"version": "3.4.1"\n\t\t}\n\t]\n}'
 
 # The stand-in gh: first on PATH, logs every call (arguments; a body= field when the
 # GraphQL body is a commit or an auto-merge request; stdin as one base64 line when --input is used),
@@ -111,6 +112,8 @@ route_key() {
 new_case() {
 	CASE="$WORK/$1"
 	mkdir -p "$CASE/answers" "$CASE/src/data"
+	put "$CASE/src/data/releases.json" "$L_ONE"
+	answer GET "repos/Glyndor/podup/releases?per_page=100" '[]'
 }
 
 # put PATH TEXT: writes TEXT and a final newline to PATH
@@ -297,6 +300,7 @@ propose_case() {
 	put "$CASE/base" "$2"
 	answer GET "$RP/git/ref/heads/develop" "{\"object\":{\"sha\":\"$BASE_SHA\"}}"
 	answer GET "$RP/contents/src/data/versions.json?ref=$BASE_SHA" "$(content_json "$CASE/base")"
+	answer GET "$RP/contents/src/data/releases.json?ref=$BASE_SHA" "$(content_json "$CASE/src/data/releases.json")"
 	answer GET 'users/glyndor-net-bot%5Bbot%5D' '{"id":373168152}'
 	answer GET "$RP/pulls?state=open&base=develop&per_page=100" '[]'
 	answer POST "$RP/git/refs" '{}'
@@ -338,6 +342,7 @@ update_case() {
 	open_prs "$(pr_json 7 "$BR" Glyndor/glyndor.net 373168152 "$BR_OLD_SHA" "${3:-false}")"
 	put "$CASE/branch" "$2"
 	answer GET "$RP/contents/src/data/versions.json?ref=$BR_OLD_SHA" "$(content_json "$CASE/branch")"
+	answer GET "$RP/contents/src/data/releases.json?ref=$BR_OLD_SHA" "$(content_json "$CASE/src/data/releases.json")"
 }
 
 # compare_answer BRANCH AUTHOR_JSON COMMITTER_JSON VERIFIED_JSON REASON_JSON TOTAL FILES_JSON:

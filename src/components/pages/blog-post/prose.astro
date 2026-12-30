@@ -1,0 +1,27 @@
+---
+import CopyAndTabs from "@/components/install-methods/copy-and-tabs.astro";
+import CodeBlock from "./code-block.astro";
+import type { Segment } from "@/lib/prose";
+
+interface Props {
+	segments: Segment[];
+	copyLabel: string;
+	// Leave the copy script out where another instance on the page carries it.
+	withScript?: boolean;
+}
+
+const { segments, copyLabel, withScript = true } = Astro.props;
+---
+
+<div class="post-content prose text-pretty">
+	{
+		segments.map((segment) =>
+			segment.type === "html" ? (
+				<Fragment set:html={segment.html} />
+			) : (
+				<CodeBlock pre={segment.pre} text={segment.text} title={segment.title} copyLabel={copyLabel} />
+			),
+		)
+	}
+</div>
+{withScript && segments.some((segment) => segment.type === "code") && <CopyAndTabs />}

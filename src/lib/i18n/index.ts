@@ -42,17 +42,25 @@ const routeSlugs: Record<string, Partial<Record<Locale, string>>> = {
 	projects: { es: "proyectos" },
 	support: { es: "apoyar" },
 	blog: { es: "blog" },
+	changes: { es: "cambios" },
 	privacy: { es: "privacidad" },
 	architecture: { es: "arquitectura" },
 	install: { es: "instalar" },
 };
 
-function translateSegment(segment: string, locale: Locale): string {
-	return routeSlugs[segment]?.[locale] ?? segment;
+// A guide has a natural slug in each language, keyed by the English one. A post
+// that is not listed here has one slug in both.
+export const guideSlugs: Record<string, Partial<Record<Locale, string>>> = {
+	"run-docker-compose-on-rootless-podman": { es: "docker-compose-en-podman-sin-root" },
+	"install-podman-6": { es: "instalar-podman-6" },
+};
+
+function translateSegment(segment: string, locale: Locale, table = routeSlugs): string {
+	return table[segment]?.[locale] ?? segment;
 }
 
-function canonicalSegment(segment: string, locale: Locale): string {
-	for (const [canonical, byLocale] of Object.entries(routeSlugs)) {
+function canonicalSegment(segment: string, locale: Locale, table = routeSlugs): string {
+	for (const [canonical, byLocale] of Object.entries(table)) {
 		if (byLocale[locale] === segment) return canonical;
 	}
 	return segment;
@@ -65,6 +73,9 @@ export function stripLocale(pathname: string): string {
 	const [, first, second, ...rest] = clean.split("/");
 	if (first && isLocale(first)) {
 		const segments = second ? [canonicalSegment(second, first), ...rest] : [];
+		if (segments[0] === "blog" && segments[1]) {
+			segments[1] = canonicalSegment(segments[1], first, guideSlugs);
+		}
 		return `/${segments.join("/")}`;
 	}
 	return clean;
@@ -75,6 +86,9 @@ export function localizePath(path: string, locale: Locale): string {
 	const clean = path.startsWith("/") ? path : `/${path}`;
 	const [, first, ...rest] = clean.split("/");
 	const segments = first ? [translateSegment(first, locale), ...rest] : [];
+	if (first === "blog" && segments[1]) {
+		segments[1] = translateSegment(segments[1], locale, guideSlugs);
+	}
 	const translated = `/${segments.join("/")}`.replace(/\/$/, "") || "/";
 	if (locale === defaultLocale) {
 		return translated;

@@ -1,0 +1,44 @@
+---
+import type { getPagePosts } from "@/lib/blog";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+	guides: Awaited<ReturnType<typeof getPagePosts>>;
+}
+
+const { locale, guides } = Astro.props;
+const t = getDictionary(locale);
+const dateFormatter = new Intl.DateTimeFormat(locale, {
+	year: "numeric",
+	month: "short",
+	day: "numeric",
+	timeZone: "UTC",
+});
+---
+
+<section aria-labelledby="guides-title" class="mt-8">
+	<h2 id="guides-title" class="text-lg font-semibold text-foreground">{t.blog.guides}</h2>
+	<div class="mt-3 max-w-3xl divide-y divide-border-strong border-y border-border-strong">
+		{
+			guides.map((guide) => (
+				<a
+					href={localizePath(`/blog/${guide.slug}`, locale)}
+					class="guide-row group grid cursor-pointer gap-x-4 gap-y-1 px-2 py-4 transition-colors hover:bg-accent-soft active:bg-accent-soft"
+				>
+					<time
+						datetime={guide.data.date.toISOString().slice(0, 10)}
+						class="text-xs uppercase tracking-wider text-muted-foreground"
+					>
+						{dateFormatter.format(guide.data.date)}
+					</time>
+					<span class="min-w-0">
+						<span class="font-semibold text-foreground group-hover:text-accent">{guide.data.title}</span>
+						<span class="mt-0.5 block text-muted-foreground">{guide.data.description}</span>
+					</span>
+				</a>
+			))
+		}
+	</div>
+</section>

@@ -1,0 +1,26 @@
+---
+import CopyButton from "@/components/copy-button/index.astro";
+
+interface Props {
+	// The <pre> the Markdown rendered.
+	pre: string;
+	// What the button copies.
+	text: string;
+	title: string | null;
+	copyLabel: string;
+}
+
+const { pre, text, title, copyLabel } = Astro.props;
+// A block that scrolls sideways can be reached and scrolled from the keyboard.
+const focusable = pre.replace("<pre>", '<pre tabindex="0">');
+// Without a file name the bar says what the block is written in.
+const language = /class="language-([\w+-]+)"/.exec(pre)?.[1] ?? "";
+---
+
+<div class="code-block">
+	<div class="code-bar">
+		<span class="code-name">{title ?? language}</span>
+		<CopyButton text={text} label={title ? `${copyLabel}: ${title}` : copyLabel} />
+	</div>
+	<Fragment set:html={focusable} />
+</div>

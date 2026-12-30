@@ -22,8 +22,10 @@ const links = [
 	{ label: t.nav.support, path: "/support" },
 ];
 
+// The pages of changes are part of the blog.
 function isActive(path: string): boolean {
-	return path === "/" ? current === "/" : current.startsWith(path);
+	if (path === "/") return current === "/";
+	return current.startsWith(path) || (path === "/blog" && current.startsWith("/changes"));
 }
 ---
 
