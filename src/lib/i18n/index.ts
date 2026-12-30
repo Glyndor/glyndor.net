@@ -53,6 +53,7 @@ const routeSlugs: Record<string, Partial<Record<Locale, string>>> = {
 export const guideSlugs: Record<string, Partial<Record<Locale, string>>> = {
 	"run-docker-compose-on-rootless-podman": { es: "docker-compose-en-podman-sin-root" },
 	"install-podman-6": { es: "instalar-podman-6" },
+	"protect-next-app-with-podup": { es: "proteger-app-next-con-podup" },
 };
 
 function translateSegment(segment: string, locale: Locale, table = routeSlugs): string {
