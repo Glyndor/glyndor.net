@@ -45,6 +45,7 @@ const panes = [input, output].map((pane) => ({
 						{pane.copy && (
 							<button
 								type="button"
+								hidden
 								data-copy={pane.copy.text}
 								aria-label={pane.copy.name}
 								class="flex shrink-0 cursor-pointer select-none items-center p-1.5 text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft"

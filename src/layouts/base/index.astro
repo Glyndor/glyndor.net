@@ -117,7 +117,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		</main>
 		<SiteFooter locale={locale} />
 		{/* Empty until a copy button writes in it, so that it is announced. */}
-		<p role="status" class="sr-only" data-copied={t.common.copied}></p>
+		<p role="status" class="sr-only" data-copied={t.common.copied} data-copy-failed={t.common.copyFailed}></p>
 		{
 			import.meta.env.PROD && (
 				<script

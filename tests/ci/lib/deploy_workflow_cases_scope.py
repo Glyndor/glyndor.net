@@ -132,9 +132,23 @@ CASES = [
      "differs from the approved form at "),
     # Probes P13, P14, P24, P27, P30, P31 and P38 of the rev6 report; their YAML is reconstructed
     # from the titles of the probes, which the report gives without the edit text.
-    ("p13-deploy-job-has-an-environment", "wf",
-     "  deploy:\n    name: Deploy\n    needs: build\n",
-     "  deploy:\n    name: Deploy\n    needs: build\n    environment: production\n",
+    # The environment of the deploy job is approved as production at https://glyndor.net. Any change
+    # to it, its removal, or an environment on another job differs from the approved form.
+    ("deploy-environment-renamed", "wf",
+     "    environment:\n      name: production\n",
+     "    environment:\n      name: staging\n",
+     "differs from the approved form at "),
+    ("deploy-environment-url-changed", "wf",
+     "      url: https://glyndor.net\n",
+     "      url: https://example.com\n",
+     "differs from the approved form at "),
+    ("deploy-environment-removed", "wf",
+     "    environment:\n      name: production\n      url: https://glyndor.net\n",
+     "",
+     "differs from the approved form at "),
+    ("build-job-gets-an-environment", "wf",
+     "  build:\n    name: Build and check\n",
+     "  build:\n    name: Build and check\n    environment: production\n",
      "differs from the approved form at "),
     ("p14-concurrency-removed", "wf",
      "concurrency:\n  group: deploy-production\n  # A deploy that has started finishes: cancelling it could leave the site\n  # changed and unchecked.\n  cancel-in-progress: false\n",

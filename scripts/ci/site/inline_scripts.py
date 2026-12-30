@@ -8,8 +8,10 @@ ships no JavaScript file, so none is listed; a file of that kind is refused by c
 DIGESTS = frozenset(
     {
         "sha256-FiydurwsvtW7oRsi726AZ2gwFtmQPk3npb+c7h2aSDk=",
-        "sha256-DQMUM4munb9iSIMcp/gT4PZ/EHJXE2bDLwQDzIVR80E=",
+        "sha256-l5MzpFx8Uyx4bug6GI0DG3Z/zOYE6hWqrwGNYVkGfyQ=",
         "sha256-h/VgqLpGMiZGRP41zPGzODKJDdEZe3zgMF0jeJ/Hv0o=",
-        "sha256-OTQ524z5TtyBCWtW1/ZZeoCcw95CBZwc0qvnsc5dUNE=",
+        "sha256-pXW7XLQB0dP5yzrTCLJW1ZWzrl3rybSlzXElA6I0tj0=",
+        # The install page: opens the channel named by the hash (src/components/pages/install/open-from-hash.ts).
+        "sha256-9HuxTyIQyUDy8PVdCM70RkA9r+goX60P+8gCSix5XJ8=",
     }
 )

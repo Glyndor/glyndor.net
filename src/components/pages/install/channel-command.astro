@@ -1,0 +1,31 @@
+---
+import CommandBlock from "./command-block.astro";
+import { type Channel, commandFor, programIds } from "@/data/channels";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+
+interface Props {
+	channel: Channel;
+	locale: Locale;
+}
+
+const { channel, locale } = Astro.props;
+const t = getDictionary(locale);
+---
+
+<!-- One block per program; global.css shows the chosen one and keeps the others in the HTML. -->
+{
+	programIds.map((program) => {
+		const command = commandFor(channel.id, program);
+		return command ? (
+			<div data-program={program} class="min-w-0">
+				<p class="program-name text-muted-foreground">{program}</p>
+				<CommandBlock command={command} label={`${t.home.copy}: ${channel.label}, ${program}`} wrap />
+			</div>
+		) : (
+			<p data-program={program} class="py-2 text-muted-foreground">
+				{t.install.program.notServed.replace("{channel}", channel.label).replace("{program}", program)}
+			</p>
+		);
+	})
+}

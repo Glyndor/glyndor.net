@@ -188,6 +188,22 @@ class Links(unittest.TestCase):
         body = "".join(f"<pre><code>{command}</code></pre>" for command in commands)
         self.assertEqual(with_link(self, body), [])
 
+    def test_each_published_key_download_passes(self):
+        commands = (
+            "curl -fsSLO https://apt.glyndor.net/glyndor-archive-keyring.deb.asc",
+            "curl -fsSL https://rpm.glyndor.net/glyndor-rpm-key.asc -o glyndor-rpm-key.asc",
+            "curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/glyndor-pacman-key.asc",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(with_link(self, f"<pre><code>{command}</code></pre>"), [])
+
+    def test_an_unpublished_key_path_is_refused(self):
+        self.assertEqual(
+            with_link(self, "<pre><code>curl -fsSL https://rpm.glyndor.net/rpm-key.asc</code></pre>"),
+            ["es.html: install command to an address the site does not serve https://rpm.glyndor.net/rpm-key.asc"],
+        )
+
     def test_an_install_command_to_an_unknown_glyndor_host_is_refused(self):
         self.assertEqual(
             with_link(self, "<pre><code>curl -fsSL https://get.glyndor.net/install/podup | sh</code></pre>"),

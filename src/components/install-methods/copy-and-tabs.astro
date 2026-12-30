@@ -6,37 +6,50 @@
 	(() => {
 		// Only the last press owns the status message: each press cancels the previous clear.
 		let statusTimer: number | undefined;
+		function announce(message: string) {
+			const status = document.querySelector<HTMLElement>("[data-copied]");
+			if (!status) return;
+			status.textContent = "";
+			requestAnimationFrame(() => {
+				status.textContent = message;
+			});
+			clearTimeout(statusTimer);
+			statusTimer = window.setTimeout(() => {
+				status.textContent = "";
+			}, 4000);
+		}
+
+		// The buttons are hidden in the HTML, so that without this script none is offered.
 		document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
 			let iconTimer: number | undefined;
+			const copyIcon = btn.querySelector(".icon-copy");
+			const checkIcon = btn.querySelector(".icon-check");
+			const failure = document.createElement("span");
+			failure.className = "copy-failed text-xs text-signal-red";
+			btn.append(failure);
+			const reset = () => {
+				copyIcon?.classList.remove("hidden");
+				checkIcon?.classList.add("hidden");
+				failure.textContent = "";
+			};
 			btn.addEventListener("click", async () => {
-				const text = btn.getAttribute("data-copy") ?? "";
-				try {
-					await navigator.clipboard.writeText(text);
-				} catch {
-					return;
-				}
-				const copyIcon = btn.querySelector(".icon-copy");
-				const checkIcon = btn.querySelector(".icon-check");
-				copyIcon?.classList.add("hidden");
-				checkIcon?.classList.remove("hidden");
+				const messages = document.querySelector<HTMLElement>("[data-copied]")?.dataset;
 				clearTimeout(iconTimer);
-				iconTimer = window.setTimeout(() => {
-					copyIcon?.classList.remove("hidden");
-					checkIcon?.classList.add("hidden");
-				}, 1500);
-				const status = document.querySelector<HTMLElement>("[data-copied]");
-				if (status) {
-					const message = status.dataset.copied ?? "";
-					status.textContent = "";
-					requestAnimationFrame(() => {
-						status.textContent = message;
-					});
-					clearTimeout(statusTimer);
-					statusTimer = window.setTimeout(() => {
-						status.textContent = "";
-					}, 1500);
+				reset();
+				try {
+					await navigator.clipboard.writeText(btn.getAttribute("data-copy") ?? "");
+					copyIcon?.classList.add("hidden");
+					checkIcon?.classList.remove("hidden");
+					announce(messages?.copied ?? "");
+					iconTimer = window.setTimeout(reset, 1500);
+				} catch {
+					copyIcon?.classList.add("hidden");
+					failure.textContent = messages?.copyFailed ?? "";
+					announce(messages?.copyFailed ?? "");
+					iconTimer = window.setTimeout(reset, 4000);
 				}
 			});
+			btn.hidden = false;
 		});
 
 		const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-install-tab]"));

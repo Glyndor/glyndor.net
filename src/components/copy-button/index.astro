@@ -8,12 +8,13 @@ interface Props {
 	label: string;
 }
 
-// The page must carry the script of copy-and-tabs.astro for the button to work.
+// Hidden until the script of copy-and-tabs.astro, which the page must carry, makes it work.
 const { text, label } = Astro.props;
 ---
 
 <button
 	type="button"
+	hidden
 	data-copy={text}
 	class="group flex shrink-0 cursor-pointer select-none items-center gap-1 p-1.5 text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft"
 	aria-label={label}

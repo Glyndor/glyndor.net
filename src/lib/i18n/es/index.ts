@@ -1,5 +1,6 @@
 import type { Dictionary } from "..";
 import { architecture } from "./architecture";
+import { install } from "./install";
 
 // Español (Colombia). Mirrors the shape of the English source of truth.
 // One line per project: the home page and the component lists use them.
@@ -31,7 +32,9 @@ export const es: Dictionary = {
 	},
 	common: {
 		seeArchitecture: "Ver cómo encaja todo",
+		everyWayToInstall: "Todas las formas de instalar",
 		copied: "Copiado",
+		copyFailed: "No se copió",
 		installMethod: "Método de instalación",
 		viewProject: "Ver proyecto",
 		sourceCode: "Código fuente",
@@ -403,6 +406,7 @@ export const es: Dictionary = {
 		componentOf: { name: "epistle", slug: "epistle" },
 	},
 	architecture,
+	install,
 	support: {
 		title: "Apoyar a Glyndor",
 		intro: "Glyndor es código abierto y se financia con recursos propios. Donar mantiene los servidores, da tiempo a las auditorías y sostiene cada proyecto libre.",
@@ -471,6 +475,7 @@ export const es: Dictionary = {
 			github: "GitHub",
 			documentation: "Documentación",
 			architecture: "Arquitectura",
+			install: "Instalar",
 			privacy: "Privacidad",
 		},
 		copyright: "Glyndor. Publicado bajo la licencia MIT.",

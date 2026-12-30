@@ -1,0 +1,29 @@
+---
+import Apple from "@/components/icons/apple/index.astro";
+import Arch from "@/components/icons/arch/index.astro";
+import Debian from "@/components/icons/debian/index.astro";
+import Fedora from "@/components/icons/fedora/index.astro";
+import Opensuse from "@/components/icons/opensuse/index.astro";
+import Ubuntu from "@/components/icons/ubuntu/index.astro";
+import Windows from "@/components/icons/windows/index.astro";
+import type { ChannelId } from "@/data/channels";
+
+interface Props {
+	id: ChannelId;
+}
+
+// The systems each channel's packages are for. Decorative: the text next to them says the same.
+// The Windows drawing fills its whole box, so it is drawn a little smaller to look the same size.
+const { id } = Astro.props;
+const icons = {
+	apt: [Debian, Ubuntu],
+	rpm: [Fedora, Opensuse],
+	pacman: [Arch],
+	homebrew: [Apple],
+	scoop: [Windows],
+}[id];
+---
+
+<span class="flex h-6 w-10 shrink-0 items-center gap-2 text-muted-foreground">
+	{icons.map((Icon) => <Icon class={id === "scoop" ? "size-3.5 shrink-0 mx-px" : "size-4 shrink-0"} />)}
+</span>
