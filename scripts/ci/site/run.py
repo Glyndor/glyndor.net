@@ -10,6 +10,7 @@ import check_files
 import check_headers
 import check_links
 import check_markup
+import check_metadata
 import check_peers
 import check_redirects
 import check_retired
@@ -27,6 +28,7 @@ CHECKS = (
     check_links,
     check_structure,
     check_seo,
+    check_metadata,
     check_headers,
     check_redirects,
     check_retired,

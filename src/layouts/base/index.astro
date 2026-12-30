@@ -34,6 +34,9 @@ const alternates = locales.map((l) => ({
 }));
 const defaultHref = new URL(localizePath(basePath, defaultLocale), Astro.site).href;
 
+// The blog feed of the page's own language (/rss.xml or /es/rss.xml).
+const feedHref = new URL(localizePath("/rss.xml", locale), Astro.site).href;
+
 // og:image: the product's own banner on a project detail page, the org
 // banner everywhere else. Source PNGs are the same ones used as GitHub
 // social-preview banners (ai-context/brand/repos/png/); resized once here.
@@ -59,6 +62,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		{!noindex && <link rel="canonical" href={canonical} />}
 		{!noindex && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
 		{!noindex && <link rel="alternate" hreflang="x-default" href={defaultHref} />}
+		<link rel="alternate" type="application/rss+xml" title={`${t.site.name} — ${t.blog.title}`} href={feedHref} />
 		<meta name="theme-color" content="#181a18" />
 		<meta name="robots" content={noindex ? "noindex" : "index, follow"} />
 		<meta property="og:locale" content={locale} />

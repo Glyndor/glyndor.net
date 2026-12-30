@@ -11,12 +11,12 @@ from pages import SITE, internal_path, resolve
 
 LANGUAGES = {"en", "es", "x-default"}
 PRODUCT = re.compile(r"(?:/projects|/es/proyectos)/([a-z0-9]+(?:-[a-z0-9]+)*)")
-# What the sitemaps hold, and nothing else: the urlset of sitemap-0.xml with its xhtml:link alternates, and the
-# sitemapindex of an index. A name written without a namespace, as the fixtures write it, is read as the same name.
+# What the sitemaps hold, and nothing else: the urlset of sitemap-0.xml with its xhtml:link alternates and the
+# lastmod of a blog post, and the sitemapindex of an index with its lastmod. A name written without a namespace, as the fixtures write it, is read as the same name.
 SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
 XHTML = "http://www.w3.org/1999/xhtml"
-URLSET_NAMES = {(SITEMAP, "urlset"), (SITEMAP, "url"), (SITEMAP, "loc"), (XHTML, "link")}
-INDEX_NAMES = {(SITEMAP, "sitemapindex"), (SITEMAP, "sitemap"), (SITEMAP, "loc")}
+URLSET_NAMES = {(SITEMAP, "urlset"), (SITEMAP, "url"), (SITEMAP, "loc"), (SITEMAP, "lastmod"), (XHTML, "link")}
+INDEX_NAMES = {(SITEMAP, "sitemapindex"), (SITEMAP, "sitemap"), (SITEMAP, "loc"), (SITEMAP, "lastmod")}
 URLSET_NAMES |= {("", local) for _, local in URLSET_NAMES if local != "link"}
 INDEX_NAMES |= {("", local) for _, local in INDEX_NAMES}
 LINK_ATTRIBUTES = frozenset({"rel", "hreflang", "href"})

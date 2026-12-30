@@ -95,7 +95,8 @@ export const es: Dictionary = {
 	},
 	blog: {
 		title: "Blog",
-		subtitle: "Lanzamientos y noticias de todo Glyndor.",
+		subtitle:
+			"Lanzamientos y noticias de todo Glyndor: versiones nuevas, correcciones y los cambios que afectan cómo los usas.",
 		projectSubtitle:
 			"Lanzamientos y noticias de {project}: versiones nuevas, correcciones y los cambios que afectan cómo lo usas.",
 		empty: "Todavía no hay publicaciones.",
@@ -113,6 +114,8 @@ export const es: Dictionary = {
 	notFound: {
 		title: "Página no encontrada",
 		message: "La dirección no corresponde a ninguna página de este sitio.",
+		metaDescription:
+			"La dirección no corresponde a ninguna página de este sitio. Puedes volver al inicio o ver los proyectos.",
 		home: "Volver al inicio",
 		projects: "Ver los proyectos",
 	},
@@ -426,6 +429,8 @@ export const es: Dictionary = {
 	privacy: {
 		title: "Privacidad",
 		intro: "Glyndor es un sitio estático. No tiene cuentas, formularios, publicidad ni comentarios, y no usa cookies. Esta página explica qué se mide y quién trata los datos que llegan al sitio.",
+		metaDescription:
+			"Glyndor es un sitio estático sin cuentas, formularios, publicidad, comentarios ni cookies. Explica qué se mide y quién trata los datos.",
 		updated: "Última actualización",
 		updatedDate: "25 de diciembre de 2026",
 		sections: {

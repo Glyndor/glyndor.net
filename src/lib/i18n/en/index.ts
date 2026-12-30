@@ -99,7 +99,8 @@ export const en = {
 	},
 	blog: {
 		title: "Blog",
-		subtitle: "Releases and news from across Glyndor.",
+		subtitle:
+			"Releases and news from across Glyndor: new versions, fixes and the changes that affect how you run them.",
 		projectSubtitle:
 			"Releases and news about {project}: new versions, fixes and the changes that affect how you run it.",
 		empty: "No posts yet.",
@@ -117,6 +118,8 @@ export const en = {
 	notFound: {
 		title: "Page not found",
 		message: "The address does not match any page on this site.",
+		metaDescription:
+			"The address does not match any page on this site. You can go back to the home page or browse the projects.",
 		home: "Back to the home page",
 		projects: "Browse the projects",
 	},
@@ -431,6 +434,8 @@ export const en = {
 	privacy: {
 		title: "Privacy",
 		intro: "Glyndor is a static site. It has no accounts, forms, advertising or comments, and it sets no cookies. This page says what is measured and who processes the data that reaches the site.",
+		metaDescription:
+			"Glyndor is a static site with no accounts, forms, advertising, comments or cookies. This page says what is measured and who processes the data.",
 		updated: "Last updated",
 		updatedDate: "2026-12-25",
 		sections: {
