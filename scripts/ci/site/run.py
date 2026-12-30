@@ -10,6 +10,8 @@ import check_files
 import check_headers
 import check_links
 import check_markup
+import check_metadata
+import check_peers
 import check_redirects
 import check_retired
 import check_security
@@ -22,9 +24,11 @@ from site_pages import PAGES
 PUBLIC = Path(__file__).resolve().parents[3] / "public"
 CHECKS = (
     check_markup,
+    check_peers,
     check_links,
     check_structure,
     check_seo,
+    check_metadata,
     check_headers,
     check_redirects,
     check_retired,

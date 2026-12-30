@@ -3,10 +3,15 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { beaconEndpoint, beaconUrl } from "./src/lib/analytics";
 import { defaultLocale, locales, localizePath, stripLocale } from "./src/lib/i18n";
+import { blogLastmods } from "./src/lib/sitemap-lastmod";
+import { normalizePath } from "./src/lib/url";
 
 const site = "https://glyndor.net";
 
 // https://astro.build/config
+// The date of every blog post, read once from its file.
+const blogLastmod = blogLastmods(new URL("./src/content/blog/", import.meta.url));
+
 export default defineConfig({
 	site,
 	trailingSlash: "never",
@@ -72,7 +77,9 @@ export default defineConfig({
 					lang: "x-default",
 					url: new URL(localizePath(canonicalPath, defaultLocale), site).href,
 				});
-				return { ...item, links };
+				// A lastmod only for a blog post, from its own date; no other page gets one.
+				const lastmod = blogLastmod.get(normalizePath(url.pathname));
+				return { ...item, links, ...(lastmod ? { lastmod: lastmod.toISOString() } : {}) };
 			},
 		}),
 	],

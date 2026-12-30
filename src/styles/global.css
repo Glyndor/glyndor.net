@@ -613,3 +613,51 @@
 		scroll-behavior: auto;
 	}
 }
+
+/* The install page's program choice: shows the commands of the chosen program only. Each rule is
+   separate, so a browser without :has() drops them all and keeps every program's commands visible. */
+.program-scope:has(#program-podup:checked) [data-program]:not([data-program="podup"]) {
+	display: none;
+}
+.program-scope:has(#program-podman:checked) [data-program]:not([data-program="podman"]) {
+	display: none;
+}
+.program-scope:has(#program-epistle:checked) [data-program]:not([data-program="epistle"]) {
+	display: none;
+}
+/* The three leads share one grid cell, so the cell is as tall as the longest and the channel list
+   never moves. A hidden lead keeps its space and leaves the accessibility tree. Without :has() the
+   leads stay in normal flow, so they do not overlap. */
+@supports selector(:has(*)) {
+	.program-leads {
+		display: grid;
+	}
+	.program-scope:has(#program-podup:checked)
+		.program-leads
+		> [data-program]:not([data-program="podup"]) {
+		display: revert;
+		visibility: hidden;
+	}
+	.program-scope:has(#program-podman:checked)
+		.program-leads
+		> [data-program]:not([data-program="podman"]) {
+		display: revert;
+		visibility: hidden;
+	}
+	.program-scope:has(#program-epistle:checked)
+		.program-leads
+		> [data-program]:not([data-program="epistle"]) {
+		display: revert;
+		visibility: hidden;
+	}
+}
+/* Where every program's command shows, each one carries its name; the choice itself is hidden
+   where it could not act. */
+.program-scope:has(input[name="program"]:checked) .program-name {
+	display: none;
+}
+@supports not selector(:has(*)) {
+	.program-choice {
+		display: none;
+	}
+}

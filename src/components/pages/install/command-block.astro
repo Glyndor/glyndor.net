@@ -1,0 +1,25 @@
+---
+import CopyButton from "@/components/copy-button/index.astro";
+
+interface Props {
+	// A command as the reader types it, or a short block of them.
+	command: string;
+	// The accessible name of the copy button.
+	label: string;
+	// A wrapped command breaks its long lines; any other scrolls inside the block.
+	wrap?: boolean;
+}
+
+const { command, label, wrap = false } = Astro.props;
+// A wrapped address breaks after a slash before it breaks inside a word; <wbr> adds no text.
+const parts = wrap ? command.split(/(?<=\/)/) : [command];
+---
+
+<div class="flex items-start gap-2 border border-border-strong bg-card/50 px-3 py-2">
+	<!-- A long line wraps or scrolls inside this block, never the page; a scrolling one is focusable for the keyboard. -->
+	<pre
+		lang="en"
+		tabindex={wrap ? undefined : 0}
+		class:list={["min-w-0 flex-1 py-0.5 text-xs leading-5 text-foreground", wrap ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto whitespace-pre"]}><code>{parts.map((part, i) => (i === 0 ? part : [<wbr />, part]))}</code></pre>
+	<CopyButton text={command} label={label} />
+</div>

@@ -139,6 +139,13 @@ CASES = {
     ),
     "the generated sitemap index": ({"sitemap-index.xml": "x"}, []),
     "the generated security.txt": ({".well-known/security.txt": "x"}, []),
+    "the generated llms.txt": ({"llms.txt": "x"}, []),
+    "the generated rss.xml": ({"rss.xml": "x"}, []),
+    "the generated es/rss.xml": ({"es/rss.xml": "x"}, []),
+    "an unknown file beside the generated feeds": (
+        {"rss.xml": "x", "es/rss.xml": "x", "llms-extra.txt": "x"},
+        ["llms-extra.txt: " + NOTHING],
+    ),
     "an asset that a page refers to": (
         {"_astro/b.C3Hk9Lm2.webp": "x", "index.html": css_link("b.C3Hk9Lm2.webp")},
         [],

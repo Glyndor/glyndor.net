@@ -13,6 +13,8 @@ const pages: [string, string, string, string][] = [
 	["/es/proyectos/podup.html", "/projects/podup", "/projects/podup", "/es/proyectos/podup"],
 	["/architecture.html", "/architecture", "/architecture", "/es/arquitectura"],
 	["/es/arquitectura.html", "/architecture", "/architecture", "/es/arquitectura"],
+	["/install.html", "/install", "/install", "/es/instalar"],
+	["/es/instalar.html", "/install", "/install", "/es/instalar"],
 	["/blog.html", "/blog", "/blog", "/es/blog"],
 	["/es/blog.html", "/blog", "/blog", "/es/blog"],
 	["/blog/2.html", "/blog/2", "/blog/2", "/es/blog/2"],

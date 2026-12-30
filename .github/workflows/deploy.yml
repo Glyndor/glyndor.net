@@ -95,6 +95,10 @@ jobs:
   deploy:
     name: Deploy
     needs: build
+    # The environment makes GitHub's Deployments box show the live address.
+    environment:
+      name: production
+      url: https://glyndor.net
     runs-on: ubuntu-26.04
     # Bound: the install of the deploy tool takes seconds; the check of the deployed
     # site ends within 230 seconds by its own deadline; the upload has not run on a

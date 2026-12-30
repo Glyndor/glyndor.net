@@ -85,7 +85,7 @@ export const installMethods: Record<string, InstallMethod[]> = {
 			os: "windows",
 			platform: "Windows",
 			command:
-				"scoop bucket add glyndor https://github.com/Glyndor/scoop-bucket\nscoop install podup",
+				"scoop install git\nscoop bucket add glyndor https://github.com/Glyndor/scoop-bucket\nscoop install podup",
 		},
 	],
 	helmly: [
@@ -103,6 +103,20 @@ export const installMethods: Record<string, InstallMethod[]> = {
 			os: "linux",
 			platform: "Debian 13 / Ubuntu 24.04, 26.04",
 			command: "curl -fsSL https://apt.glyndor.net/install/epistle | sudo sh",
+		},
+		{
+			label: "dnf / zypper",
+			os: "linux",
+			platform: "Fedora / AlmaLinux, Rocky, CentOS Stream / Amazon Linux 2023 / openSUSE",
+			command: "curl -fsSL https://rpm.glyndor.net/install/epistle | sudo sh",
+		},
+		{
+			label: "pacman",
+			os: "linux",
+			platform: "Arch Linux",
+			command:
+				"curl -fsSL --user-agent glyndor-pacman https://pacman.glyndor.net/install/epistle | sudo sh",
+			noteKey: "pacmanUpgrade",
 		},
 	],
 	authcore: [

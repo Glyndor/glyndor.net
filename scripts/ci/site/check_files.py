@@ -30,7 +30,14 @@ PUBLIC_FILES = {
 }
 SPECIAL = frozenset({"_astro", ".well-known", "_headers", "_redirects"})
 FOLDERS = frozenset({"_astro", ".well-known"})
-GENERATED = frozenset({"sitemap-index.xml", "sitemap-0.xml", ".well-known/security.txt"})
+GENERATED = frozenset({
+    "sitemap-index.xml",
+    "sitemap-0.xml",
+    ".well-known/security.txt",
+    "llms.txt",
+    "rss.xml",
+    "es/rss.xml",
+})
 SCRIPTS = (".js", ".mjs", ".cjs", ".wasm", ".jsx", ".ts")
 # The attributes of a page through which it refers to a file: an asset counts only when one of them names it.
 ATTRIBUTE_REFERENCES = ("src", "href", "srcset", "poster", "content")

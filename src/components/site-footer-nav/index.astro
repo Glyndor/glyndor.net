@@ -112,6 +112,15 @@ const projectRows = [
 					<li class="flex gap-2">
 						<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">├──</span>
 						<a
+							href={localizePath("/install", locale)}
+							class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent active:bg-accent-soft"
+						>
+							{t.footer.links.install.toLowerCase()}
+						</a>
+					</li>
+					<li class="flex gap-2">
+						<span class="whitespace-pre text-muted-foreground/40" aria-hidden="true">├──</span>
+						<a
 							href={localizePath("/privacy", locale)}
 							class="min-w-0 wrap-anywhere py-0.5 text-muted-foreground transition-colors hover:text-accent"
 						>

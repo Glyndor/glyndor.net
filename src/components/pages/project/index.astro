@@ -8,7 +8,8 @@ import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
 import type { Feature, StatusKey } from "@/lib/i18n/en";
 import { jsonLd } from "@/lib/json-ld";
-import { canonicalUrl } from "@/lib/url";
+import { programSlugs } from "@/lib/programs";
+import { projectBreadcrumbLd, softwareApplicationLd } from "@/lib/structured-data";
 import { getVersion } from "@/lib/versions";
 import { cn } from "@/lib/utils";
 import { dotClass } from "./status-dot";
@@ -66,20 +67,17 @@ const componentRows = components.map((component) => ({
 	version: getVersion(component.repo.replace("https://github.com/", "")),
 }));
 
-const softwareApplicationLd = {
-	"@context": "https://schema.org",
-	"@type": "SoftwareApplication",
-	name: data.name,
-	description: data.metaDescription,
-	applicationCategory: "DeveloperApplication",
-	operatingSystem: "Linux",
-	url: canonicalUrl(Astro.url.pathname, Astro.site),
-	...(version ? { softwareVersion: version } : {}),
-	offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-};
+// The program's JSON-LD: the SoftwareApplication and the trail, for a known program.
+const programSlug = programSlugs.find((candidate) => candidate === slug);
+const structuredData = programSlug
+	? [
+			softwareApplicationLd(locale, programSlug, Astro.site),
+			projectBreadcrumbLd(locale, programSlug, Astro.site),
+		]
+	: [];
 ---
 
-<script type="application/ld+json" is:inline set:html={jsonLd(softwareApplicationLd)} />
+{structuredData.map((ld) => <script type="application/ld+json" is:inline set:html={jsonLd(ld)} />)}
 <article class="w-full px-4 py-16 text-sm leading-relaxed sm:px-8 lg:px-16 xl:px-24 sm:text-[15px]">
 	<!-- back -->
 	<a

@@ -1,6 +1,7 @@
 // English is the base language and the source of truth for every key.
 // Other locales mirror this shape (see ../es).
 import { architecture } from "./architecture";
+import { install } from "./install";
 
 export type StatusKey = "inDevelopment" | "released" | "comingSoon";
 
@@ -35,7 +36,9 @@ export const en = {
 	},
 	common: {
 		seeArchitecture: "See how it fits together",
+		everyWayToInstall: "Every way to install",
 		copied: "Copied",
+		copyFailed: "Not copied",
 		installMethod: "Install method",
 		viewProject: "View project",
 		sourceCode: "Source code",
@@ -96,7 +99,8 @@ export const en = {
 	},
 	blog: {
 		title: "Blog",
-		subtitle: "Releases and news from across Glyndor.",
+		subtitle:
+			"Releases and news from across Glyndor: new versions, fixes and the changes that affect how you run them.",
 		projectSubtitle:
 			"Releases and news about {project}: new versions, fixes and the changes that affect how you run it.",
 		empty: "No posts yet.",
@@ -114,6 +118,8 @@ export const en = {
 	notFound: {
 		title: "Page not found",
 		message: "The address does not match any page on this site.",
+		metaDescription:
+			"The address does not match any page on this site. You can go back to the home page or browse the projects.",
 		home: "Back to the home page",
 		projects: "Browse the projects",
 	},
@@ -408,6 +414,7 @@ export const en = {
 		componentOf: { name: "epistle", slug: "epistle" },
 	},
 	architecture,
+	install,
 	support: {
 		title: "Support Glyndor",
 		intro: "Glyndor is open source and self-funded. Donations keep the servers running, give time to security audits, and keep every project free and open.",
@@ -427,6 +434,8 @@ export const en = {
 	privacy: {
 		title: "Privacy",
 		intro: "Glyndor is a static site. It has no accounts, forms, advertising or comments, and it sets no cookies. This page says what is measured and who processes the data that reaches the site.",
+		metaDescription:
+			"Glyndor is a static site with no accounts, forms, advertising, comments or cookies. This page says what is measured and who processes the data.",
 		updated: "Last updated",
 		updatedDate: "2026-12-25",
 		sections: {
@@ -476,6 +485,7 @@ export const en = {
 			github: "GitHub",
 			documentation: "Documentation",
 			architecture: "Architecture",
+			install: "Install",
 			privacy: "Privacy",
 		},
 		copyright: "Glyndor. Released under the MIT license.",

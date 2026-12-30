@@ -1,5 +1,6 @@
 import type { Dictionary } from "..";
 import { architecture } from "./architecture";
+import { install } from "./install";
 
 // Español (Colombia). Mirrors the shape of the English source of truth.
 // One line per project: the home page and the component lists use them.
@@ -31,7 +32,9 @@ export const es: Dictionary = {
 	},
 	common: {
 		seeArchitecture: "Ver cómo encaja todo",
+		everyWayToInstall: "Todas las formas de instalar",
 		copied: "Copiado",
+		copyFailed: "No se copió",
 		installMethod: "Método de instalación",
 		viewProject: "Ver proyecto",
 		sourceCode: "Código fuente",
@@ -92,7 +95,8 @@ export const es: Dictionary = {
 	},
 	blog: {
 		title: "Blog",
-		subtitle: "Lanzamientos y noticias de todo Glyndor.",
+		subtitle:
+			"Lanzamientos y noticias de todo Glyndor: versiones nuevas, correcciones y los cambios que afectan cómo los usas.",
 		projectSubtitle:
 			"Lanzamientos y noticias de {project}: versiones nuevas, correcciones y los cambios que afectan cómo lo usas.",
 		empty: "Todavía no hay publicaciones.",
@@ -110,6 +114,8 @@ export const es: Dictionary = {
 	notFound: {
 		title: "Página no encontrada",
 		message: "La dirección no corresponde a ninguna página de este sitio.",
+		metaDescription:
+			"La dirección no corresponde a ninguna página de este sitio. Puedes volver al inicio o ver los proyectos.",
 		home: "Volver al inicio",
 		projects: "Ver los proyectos",
 	},
@@ -403,6 +409,7 @@ export const es: Dictionary = {
 		componentOf: { name: "epistle", slug: "epistle" },
 	},
 	architecture,
+	install,
 	support: {
 		title: "Apoyar a Glyndor",
 		intro: "Glyndor es código abierto y se financia con recursos propios. Donar mantiene los servidores, da tiempo a las auditorías y sostiene cada proyecto libre.",
@@ -422,6 +429,8 @@ export const es: Dictionary = {
 	privacy: {
 		title: "Privacidad",
 		intro: "Glyndor es un sitio estático. No tiene cuentas, formularios, publicidad ni comentarios, y no usa cookies. Esta página explica qué se mide y quién trata los datos que llegan al sitio.",
+		metaDescription:
+			"Glyndor es un sitio estático sin cuentas, formularios, publicidad, comentarios ni cookies. Explica qué se mide y quién trata los datos.",
 		updated: "Última actualización",
 		updatedDate: "25 de diciembre de 2026",
 		sections: {
@@ -471,6 +480,7 @@ export const es: Dictionary = {
 			github: "GitHub",
 			documentation: "Documentación",
 			architecture: "Arquitectura",
+			install: "Instalar",
 			privacy: "Privacidad",
 		},
 		copyright: "Glyndor. Publicado bajo la licencia MIT.",

@@ -25,7 +25,7 @@
 	},
 	"devDependencies": {
 		"@astrojs/check": "^0.9.12",
-		"@biomejs/biome": "^2.6.11",
+		"@biomejs/biome": "^2.6.12",
 		"@tailwindcss/vite": "^4.3.5",
 		"typescript": "^6.0.3"
 	}
