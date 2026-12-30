@@ -51,6 +51,9 @@ export function buildLlmsTxt({ site, posts }: LlmsInput): string {
 	}
 	out.push("");
 
+	out.push("## Installation", "");
+	out.push(`- [${line(t.install.title)}](${url("/install")}): ${line(t.install.lead)}`, "");
+
 	for (const slug of installGuides) {
 		const p = t.projects[slug];
 		out.push(`## ${p.name}: when to choose it, what it needs, install`, "");

@@ -42,7 +42,7 @@ CELL = frozenset({"colspan", "rowspan", "scope"})
 ATTRIBUTES = {
     "a": {"href", "hreflang", "rel", "target"},
     "button": {"type", "data-chart-tab", "data-copy", "data-install-tab", "data-section-tab"},
-    "details": {"data-language-menu"},
+    "details": {"data-language-menu", "open"},
     "div": {"data-program"},
     "input": {"type", "name", "value", "checked"},
     "label": {"for"},

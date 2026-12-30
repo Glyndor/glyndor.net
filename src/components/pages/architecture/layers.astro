@@ -33,7 +33,7 @@ const label = "block text-xs uppercase tracking-wider text-muted-foreground xl:h
 			{
 				layers.rows.map((row) => (
 					<tr role="row" class="block border-b border-border-strong py-3 xl:table-row">
-						<th role="rowheader" scope="row" class={`${cell} font-semibold leading-snug text-foreground max-xl:pb-2 xl:whitespace-nowrap`}>{row.layer}</th>
+						<th role="rowheader" scope="row" class={`${cell} font-semibold leading-snug text-foreground max-xl:pb-2 max-xl:tracking-tighter xl:whitespace-nowrap`}>{row.layer}</th>
 						<td role="cell" class={`${cell} text-muted-foreground`}>
 							<span aria-hidden="true" class={label}>{columns.stops}</span>
 							{row.stops}

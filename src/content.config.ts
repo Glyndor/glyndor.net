@@ -23,6 +23,12 @@ const blog = defineCollection({
 			title: z.string(),
 			description: z.string(),
 			date: z.coerce.date(),
+			// Set only when the text was revised after its publication day.
+			updated: z.coerce.date().optional(),
+			// A guide is its own page. A release note is gathered on its
+			// program's page of changes, unless ownPage keeps it apart.
+			kind: z.enum(["guide", "release"]),
+			ownPage: z.boolean().default(false),
 			// A product slug this post is about (podup, helmly, ...), or
 			// omitted for general news. Drives the /blog filter and links
 			// the post back to its project page.

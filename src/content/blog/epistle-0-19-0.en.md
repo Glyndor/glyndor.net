@@ -4,6 +4,8 @@ locale: en
 title: "epistle 0.19.0"
 description: "Narrows what management keys, OAuth tokens and sessions reach, and fixes mail handling; some settings need a check before updating."
 date: 2026-12-25
+kind: release
+ownPage: true
 project: epistle
 ---
 

@@ -4,6 +4,7 @@ locale: en
 title: "podup 1.11.1"
 description: "One healthcheck poller covers all of a container's dependents, the build-context tar is streamed instead of buffered, and releases ship a per-target SBOM."
 date: 2026-07-19
+kind: release
 project: podup
 banner: ../../assets/og/blog/podup-1-11-1.en.png
 contributors: ["Jaro-c"]

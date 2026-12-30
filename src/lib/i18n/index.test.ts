@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { localizePath, stripLocale } from ".";
+import { guideSlugs, localizePath, stripLocale } from ".";
 
 // Built pathname, canonical path, English URL, Spanish URL.
 const pages: [string, string, string, string][] = [
@@ -45,6 +45,8 @@ const pages: [string, string, string, string][] = [
 		"/blog/project/podup/2",
 		"/es/blog/project/podup/2",
 	],
+	["/changes/podup.html", "/changes/podup", "/changes/podup", "/es/cambios/podup"],
+	["/es/cambios/podup.html", "/changes/podup", "/changes/podup", "/es/cambios/podup"],
 	["/404.html", "/404", "/404", "/es/404"],
 	["/es/404.html", "/404", "/404", "/es/404"],
 	["/privacy.html", "/privacy", "/privacy", "/es/privacidad"],
@@ -67,5 +69,20 @@ describe("already clean paths", () => {
 		expect(stripLocale("/es/")).toBe("/");
 		expect(localizePath("/", "es")).toBe("/es");
 		expect(localizePath("projects", "es")).toBe("/es/proyectos");
+	});
+});
+
+describe("guide slugs", () => {
+	test("each guide has its address in both languages, and back", () => {
+		for (const [english, byLocale] of Object.entries(guideSlugs)) {
+			const spanish = `/es/blog/${byLocale.es}`;
+			expect(localizePath(`/blog/${english}`, "es")).toBe(spanish);
+			expect(localizePath(stripLocale(spanish), "en")).toBe(`/blog/${english}`);
+		}
+	});
+
+	test("a post outside the table keeps its slug", () => {
+		expect(localizePath("/blog/podup-7-2-0", "es")).toBe("/es/blog/podup-7-2-0");
+		expect(stripLocale("/es/blog/podup-7-2-0")).toBe("/blog/podup-7-2-0");
 	});
 });

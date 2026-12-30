@@ -84,7 +84,8 @@ def files():
         "es.html": with_metadata("/es", page("/es", "es", "/", "/es")),
         "404.html": with_metadata("/404", page("/404", "en", "", "", noindex=True)),
         "es/404.html": with_metadata("/es/404", page("/es/404", "es", "", "", noindex=True)),
-        "_astro/a.B2Fu0zNf.css": "@view-transition{navigation:auto}.anim-at-60{animation-delay:60ms}",
+        "_astro/a.B2Fu0zNf.css": ("@view-transition{navigation:auto}.anim-at-60{animation-delay:60ms}body{font-variant-ligatures:none}"
+            ".rise:has([id]){animation-name:fade}"),
         "sitemap-0.xml": sitemap("", "/es"),
         ".well-known/security.txt": security_txt(),
     }

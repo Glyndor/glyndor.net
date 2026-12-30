@@ -62,7 +62,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		{!noindex && <link rel="canonical" href={canonical} />}
 		{!noindex && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
 		{!noindex && <link rel="alternate" hreflang="x-default" href={defaultHref} />}
-		<link rel="alternate" type="application/rss+xml" title={`${t.site.name} — ${t.blog.title}`} href={feedHref} />
+		<link rel="alternate" type="application/rss+xml" title={`${t.site.name} | ${t.blog.title}`} href={feedHref} />
 		<meta name="theme-color" content="#181a18" />
 		<meta name="robots" content={noindex ? "noindex" : "index, follow"} />
 		<meta property="og:locale" content={locale} />
@@ -115,7 +115,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<div aria-hidden="true" class="vignette pointer-events-none fixed inset-0 -z-10"></div>
 
 		<SiteHeader locale={locale} />
-		<main id="content" tabindex="-1" class="flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
+		<main id="content" tabindex="-1" class="relative flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
 			<slot />
 			<SiteFooterNav locale={locale} />
 		</main>

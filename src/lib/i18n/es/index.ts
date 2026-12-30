@@ -1,5 +1,6 @@
 import type { Dictionary } from "..";
 import { architecture } from "./architecture";
+import { blog, changes } from "./blog";
 import { install } from "./install";
 
 // Español (Colombia). Mirrors the shape of the English source of truth.
@@ -93,24 +94,8 @@ export const es: Dictionary = {
 		title: "Proyectos",
 		subtitle: "Piezas de código abierto para armar tu infraestructura autoalojada.",
 	},
-	blog: {
-		title: "Blog",
-		subtitle:
-			"Lanzamientos y noticias de todo Glyndor: versiones nuevas, correcciones y los cambios que afectan cómo los usas.",
-		projectSubtitle:
-			"Lanzamientos y noticias de {project}: versiones nuevas, correcciones y los cambios que afectan cómo lo usas.",
-		empty: "Todavía no hay publicaciones.",
-		allTopics: "Todos",
-		backToBlog: "Volver al blog",
-		published: "Publicado",
-		relatedProject: "Sobre",
-		readMore: "Leer publicación",
-		contributors: "Colaboradores",
-		prevPage: "Más recientes",
-		nextPage: "Más antiguas",
-		page: "Página",
-		pageOfSeparator: "de",
-	},
+	blog,
+	changes,
 	notFound: {
 		title: "Página no encontrada",
 		message: "La dirección no corresponde a ninguna página de este sitio.",

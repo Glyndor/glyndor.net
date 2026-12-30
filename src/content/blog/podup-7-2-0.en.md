@@ -4,6 +4,8 @@ locale: en
 title: "podup 7.2.0"
 description: "Egress by domain, a hardened profile and audit severities; 7.0 changed multi-platform builds and Quadlet env files."
 date: 2026-12-25
+kind: release
+ownPage: true
 project: podup
 ---
 

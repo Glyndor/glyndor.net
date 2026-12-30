@@ -41,7 +41,7 @@ Serves the built `dist/` with Caddy, bound to localhost only.
 ```mermaid
 flowchart LR
   S["Daily cron<br/>+ repository_dispatch"] --> F["Fetch latest release tag<br/>per tracked product repo"]
-  F -->|changed| W["Write src/data/versions.json"]
+  F -->|changed| W["Write src/data/versions.json<br/>and src/data/releases.json"]
   W --> C["Open PR to develop<br/>GitHub-signed"]
   F -.->|unchanged| N["No PR"]
 ```
@@ -49,9 +49,11 @@ flowchart LR
 A workflow here (`.github/workflows/version-bump.yml`) keeps the displayed
 product versions honest: it reads each tracked repository's latest GitHub
 release daily, on demand, or the instant a product's own release workflow
-fires a `repository_dispatch`. A changed tag opens a PR against
-`src/data/versions.json`, reviewed like any other change — there is no
-network call at build time, so the built site stays reproducible.
+fires a `repository_dispatch`. It also adds each new podup and epistle release,
+with its day, to `src/data/releases.json`, which the pages of changes list. A
+release whose notes have a breaking or incompatible heading is marked there. A
+change opens a PR against those two files, reviewed like any other change. There
+is no network call at build time, so the built site stays reproducible.
 
 ## Deploying
 

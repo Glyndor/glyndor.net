@@ -1,33 +1,38 @@
 ---
 import BlogPost from "@/components/pages/blog-post/index.astro";
 import Base from "@/layouts/base/index.astro";
+import { getPagePosts } from "@/lib/blog";
 import { getDictionary } from "@/lib/i18n";
-import type { CollectionEntry } from "astro:content";
-import { getCollection } from "astro:content";
+import { nextLinks } from "@/lib/releases/next";
 
 export async function getStaticPaths() {
-	const entries = await getCollection("blog", (entry) => entry.data.locale === "en");
-	return entries.map((entry) => ({
-		params: { slug: entry.data.urlSlug },
-		props: { entry },
+	// Inline the locale literal: Astro builds getStaticPaths in its own chunk.
+	const posts = await getPagePosts("en");
+	return posts.map((post) => ({
+		params: { slug: post.slug },
+		props: { post, posts },
 	}));
 }
 
+type Post = Awaited<ReturnType<typeof getPagePosts>>[number];
 interface Props {
-	entry: CollectionEntry<"blog">;
+	post: Post;
+	posts: Post[];
 }
 
 const locale = "en" as const;
 const t = getDictionary(locale);
 const { slug } = Astro.params;
-const { entry } = Astro.props;
+const { post, posts } = Astro.props;
+const { entry } = post;
+const next = nextLinks(post, posts, { allChanges: t.blog.allChanges, blog: t.blog.title });
 ---
 
 <Base
 	locale={locale}
-	title={`${entry.data.title} — ${t.site.name}`}
+	title={`${entry.data.title} | ${t.site.name}`}
 	description={entry.data.description}
 	ogImage={entry.data.banner}
 >
-	<BlogPost locale={locale} slug={slug} entry={entry} />
+	<BlogPost locale={locale} slug={slug} entry={entry} next={next} />
 </Base>

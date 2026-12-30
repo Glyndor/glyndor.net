@@ -77,7 +77,8 @@
 
 	body {
 		@apply bg-background text-foreground font-mono antialiased;
-		font-variant-ligatures: contextual;
+		/* Technical text is painted as it is typed: no `--` drawn as one dash. */
+		font-variant-ligatures: none;
 		/* A long unbroken word breaks inside its line instead of leaving its box. */
 		overflow-wrap: anywhere;
 	}
@@ -227,6 +228,18 @@
 
 .glitch-hover:hover {
 	animation: glitch 0.28s steps(2, jump-none);
+}
+
+/* A link can point inside these, and a scroll to it measures where the box is
+   at that moment: they fade in without moving, so the target stays put. */
+:is(.rise, .stream, .reveal):is([id], :has([id])) {
+	animation-name: fade;
+}
+
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
 }
 
 /* --- Timing --------------------------------------------------------------- */
@@ -570,7 +583,8 @@
 
 .post-content code {
 	background: var(--card);
-	padding: 0.15em 0.4em;
+	/* No side padding: it would open a gap before a comma or a full stop. */
+	padding: 0.15em 0;
 	font-size: 0.9em;
 }
 
@@ -595,6 +609,153 @@
 .post-content strong {
 	color: var(--foreground);
 	font-weight: 600;
+}
+
+/* What the guide template and the pages of changes add to .post-content. */
+
+.post-content.prose > p.lead,
+.prose-lead {
+	color: var(--foreground);
+	font-size: 1.1em;
+	line-height: 1.65;
+	text-wrap: pretty;
+}
+
+.post-content.prose p a,
+.post-content.prose li a,
+.post-content.prose td a {
+	text-decoration: underline;
+}
+
+.post-content.prose :is(h2, h3, h4) {
+	text-wrap: balance;
+}
+
+.post-content.prose h4 {
+	margin-top: 1.5em;
+	font-weight: 600;
+}
+
+.post-content.prose a.heading-link {
+	color: inherit;
+	/* A heading that is a link is at least 24px high to press. */
+	display: inline-block;
+	min-height: 1.5rem;
+}
+
+.post-content.prose a.heading-link::after,
+.version-link::after {
+	content: " #" / "";
+	color: var(--muted-foreground);
+	font-weight: 400;
+}
+
+.post-content.prose a.heading-link:hover::after,
+.post-content.prose a.heading-link:focus-visible::after,
+.version-link:hover::after,
+.version-link:focus-visible::after {
+	color: var(--accent);
+}
+
+.post-content.prose .code-block {
+	border: 1px solid var(--border-strong);
+	background: var(--bg-elevated);
+}
+
+.post-content.prose .code-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	border-bottom: 1px solid var(--border-strong);
+	padding: 0.125rem 0.25rem 0.125rem 1em;
+	min-height: 2rem;
+}
+
+.post-content.prose .code-name {
+	min-width: 0;
+	color: var(--muted-foreground);
+	font-size: 0.85em;
+}
+
+.post-content.prose .code-block pre {
+	border: 0;
+	margin: 0;
+	/* A long line scrolls here, never the page. */
+	overflow-x: auto;
+	overflow-wrap: normal;
+}
+
+.post-content.prose .code-block pre code {
+	overflow-wrap: normal;
+}
+
+.post-content.prose .callout {
+	border-left: 2px solid var(--accent);
+	background: var(--bg-elevated);
+	padding: 0.75em 1em;
+}
+
+.post-content.prose .callout > * + * {
+	margin-top: 0.75em;
+}
+
+.post-content.prose .callout-title {
+	color: var(--accent);
+	font-weight: 600;
+}
+
+.post-content.prose .callout-warning {
+	border-left-color: var(--signal-amber);
+}
+
+.post-content.prose .callout-warning .callout-title {
+	color: var(--signal-amber);
+}
+
+.post-content.prose .table-scroll {
+	overflow-x: auto;
+}
+
+.post-content.prose table {
+	border-collapse: collapse;
+	/* Words stay whole; a wide table scrolls inside its box. */
+	overflow-wrap: normal;
+}
+
+.post-content.prose :is(th, td) {
+	border: 1px solid var(--border-strong);
+	padding: 0.35em 0.75em;
+	text-align: left;
+}
+
+/* A column name stays on one line; the table scrolls inside its box instead. */
+.post-content.prose th {
+	white-space: nowrap;
+}
+
+/* The guide template: the text column, and from 1024px the contents beside it.
+   Written here because the site's checks refuse the escapes that arbitrary
+   values with commas would put in the built stylesheet. */
+@media (min-width: 64rem) {
+	.post-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 68ch) 14rem;
+		column-gap: 3rem;
+	}
+
+	.post-toc {
+		position: sticky;
+		top: 1rem;
+		max-height: calc(100dvh - 10rem);
+		overflow-y: auto;
+	}
+}
+
+@media (min-width: 40rem) {
+	.guide-row {
+		grid-template-columns: 7rem minmax(0, 68ch);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

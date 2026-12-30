@@ -4,6 +4,8 @@ locale: es
 title: "epistle 0.19.0"
 description: "Reduce lo que alcanzan las claves de gestión, los tokens OAuth y las sesiones, y corrige el correo; revisa ajustes antes de actualizar."
 date: 2026-12-25
+kind: release
+ownPage: true
 project: epistle
 ---
 

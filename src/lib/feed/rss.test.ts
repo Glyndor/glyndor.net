@@ -36,7 +36,7 @@ describe("escapeXml", () => {
 describe("buildRss", () => {
 	test("writes the channel and one item per entry, in the order given", () => {
 		const xml = buildRss({
-			title: "Glyndor — Blog",
+			title: "Glyndor | Blog",
 			link: "https://glyndor.net/blog",
 			description: "Releases and news.",
 			language: "en",

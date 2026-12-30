@@ -66,6 +66,11 @@ describe("buildLlmsTxt structure", () => {
 		}
 	});
 
+	test("links the installation page", () => {
+		const { title, lead } = getDictionary("en").install;
+		expect(text).toContain(`- [${title}](${site}/install): ${lead}\n`);
+	});
+
 	test("lists the five latest posts and no more", () => {
 		const postLinks = text.match(/^- \[Post [a-z]+\]\(https:\/\/glyndor\.net\/blog\//gm) ?? [];
 		expect(postLinks.length).toBe(5);

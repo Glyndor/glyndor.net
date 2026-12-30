@@ -1,0 +1,30 @@
+---
+import type { Release } from "@/lib/blog";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+import { formatDay, releaseUrl } from "@/lib/releases";
+
+interface Props {
+	locale: Locale;
+	program: string;
+	release: Release;
+}
+
+const { locale, program, release } = Astro.props;
+const { version, anchor, date, breaking } = release;
+const t = getDictionary(locale);
+---
+
+<p id={anchor} class="flex flex-wrap items-center gap-x-4 border-t border-border-strong py-1">
+	<span class="font-semibold text-foreground">{version}</span>
+	<time datetime={date} class="text-muted-foreground">{formatDay(locale, date)}</time>
+	{breaking && <span class="text-signal-amber">{t.changes.readNotes}</span>}
+	<a
+		href={releaseUrl(program, version)}
+		target="_blank"
+		rel="noopener"
+		class="inline-block cursor-pointer py-1 text-accent underline underline-offset-4 transition-colors hover:no-underline active:bg-accent-soft"
+	>
+		{t.changes.releaseOnGithub}<span class="sr-only"> {version}</span>
+	</a>
+</p>

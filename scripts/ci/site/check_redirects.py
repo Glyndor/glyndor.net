@@ -7,8 +7,32 @@ A rule that is not in RULES is refused, and so is a rule of RULES that is missin
 import re
 from pathlib import Path
 
+# The podup versions whose short note had a page of its own; each now redirects to its place on the page of changes.
+NOTE_VERSIONS = (
+    "3.5.0", "3.4.1", "3.4.0", "3.3.0", "3.2.1", "3.2.0", "3.1.0", "3.0.2", "3.0.1", "3.0.0", "2.1.0",
+    "2.0.0", "1.13.0", "1.12.0", "1.11.1", "1.11.0", "1.10.1", "1.10.0", "1.9.3", "1.9.2", "1.9.1",
+    "1.9.0", "1.8.0", "1.7.1", "1.7.0", "1.6.0", "1.5.2", "1.5.1", "1.5.0", "1.4.0", "1.3.0", "1.2.0",
+    "1.1.1", "1.1.0", "1.0.0",
+)
+LANGUAGES = (("", "changes"), ("/es", "cambios"))
+
+
+def _blog_rules():
+    for prefix, changes in LANGUAGES:
+        for version in NOTE_VERSIONS:
+            dashed = version.replace(".", "-")
+            yield f"{prefix}/blog/podup-{dashed} {prefix}/{changes}/podup#v{dashed} 301"
+        # The numbered and filtered lists the blog had.
+        for page in (2, 3, 4):
+            yield f"{prefix}/blog/{page} {prefix}/blog 301"
+        for program, pages in (("podup", 4), ("epistle", 1)):
+            for page in range(1, pages + 1):
+                suffix = "" if page == 1 else f"/{page}"
+                yield f"{prefix}/blog/project/{program}{suffix} {prefix}/{changes}/{program} 301"
+
+
 # The redirects of the site, each as it reads in _redirects with its blanks folded to one space.
-RULES = ("/security.txt /.well-known/security.txt 301",)
+RULES = ("/security.txt /.well-known/security.txt 301", *_blog_rules())
 BLANKS = re.compile(r"[ \t]+")
 NOT_ASCII = re.compile(rb"[\x80-\xff]")
 # A tab is a blank, and a newline ends a line; any other control character, a carriage return included, is refused.
