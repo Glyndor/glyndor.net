@@ -1,38 +1,80 @@
 ---
+import { getReleases, type getPagePosts } from "@/lib/blog";
+import type { ListPage } from "@/lib/blog-pages";
+import { listPath } from "@/lib/blog-pages";
 import type { Locale } from "@/lib/i18n";
-import { getDictionary } from "@/lib/i18n";
-import { getPagePosts, getReleases } from "@/lib/blog";
+import { getDictionary, localizePath } from "@/lib/i18n";
+import { jsonLd } from "@/lib/json-ld";
 import { changePrograms } from "@/lib/releases";
+import { collectionPageLd, listBreadcrumbLd } from "@/lib/structured-data";
+import { canonicalUrl } from "@/lib/url";
 import GuideList from "./guide-list.astro";
+import Pagination from "./pagination.astro";
 import ProgramList from "./program-list.astro";
+import TopicHeader from "./topic-header.astro";
+import Topics from "./topics.astro";
 
 interface Props {
 	locale: Locale;
+	list: ListPage<Awaited<ReturnType<typeof getPagePosts>>[number]>;
+	topics: string[];
+	title: string;
 }
 
-const { locale } = Astro.props;
+const { locale, list, topics, title } = Astro.props;
+const { page, pages, topic, items } = list;
 const t = getDictionary(locale);
-const posts = await getPagePosts(locale);
-const guides = posts.filter((post) => post.data.kind === "guide");
-const programs = await Promise.all(
-	changePrograms.map(async (program) => ({
-		program,
-		latest: (await getReleases(locale, program))[0],
-		posts: posts.filter((post) => post.data.kind === "release" && post.data.project === program),
-	})),
+const urlOf = (path: string) => canonicalUrl(localizePath(path, locale), Astro.site);
+const collection = collectionPageLd(
+	locale,
+	title,
+	urlOf(listPath(page, topic)),
+	items.map((article) => ({ name: article.data.title, url: urlOf(`/blog/${article.slug}`) })),
 );
+const steps = [
+	...(topic ? [{ name: topic, url: urlOf(listPath(1, topic)) }] : []),
+	...(page > 1
+		? [{ name: `${t.blog.page} ${page}`, url: urlOf(listPath(page, topic)) }]
+		: []),
+];
+// "Changes by program" belongs to the first page of the blog only.
+const programs =
+	page === 1 && !topic
+		? await Promise.all(
+				changePrograms.map(async (program) => ({
+					program,
+					latest: (await getReleases(locale, program))[0],
+				})),
+			)
+		: [];
+const command = `ls -l ~/blog${topic ? `/topic/${topic}` : ""}`;
 ---
 
+<script type="application/ld+json" is:inline set:html={jsonLd(collection)} />
+{
+	steps.length > 0 && (
+		<script type="application/ld+json" is:inline set:html={jsonLd(listBreadcrumbLd(locale, steps, Astro.site))} />
+	)
+}
+
 <section class="w-full px-4 py-16 text-sm sm:px-8 lg:px-16 xl:px-24">
-	<h1 class="sr-only">{t.blog.title}</h1>
+	{!topic && <h1 class="sr-only">{t.blog.title}</h1>}
 	<p class="rise text-sm">
 		<span class="text-accent">guest@glyndor:~$</span>
-		<span class="ml-2 text-foreground">ls -l ~/blog</span>
+		<span class="ml-2 text-foreground">{command}</span>
 	</p>
-	<p class="rise anim-at-80 mt-2 max-w-[68ch] pl-4 text-muted-foreground"># {t.blog.subtitle}</p>
+	{
+		topic ? (
+			<TopicHeader locale={locale} topic={topic} />
+		) : (
+			<p class="rise anim-at-80 mt-2 max-w-[68ch] pl-4 text-muted-foreground"># {t.blog.subtitle}</p>
+		)
+	}
 
 	<div class="rise anim-at-120">
-		{guides.length > 0 && <GuideList locale={locale} guides={guides} />}
-		<ProgramList locale={locale} programs={programs} />
+		<Topics locale={locale} topics={topics} current={topic} page={page} />
+		<GuideList locale={locale} articles={items} />
+		<Pagination locale={locale} page={page} pages={pages} topic={topic} />
+		{programs.length > 0 && <ProgramList locale={locale} programs={programs} />}
 	</div>
 </section>

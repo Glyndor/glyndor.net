@@ -1,0 +1,44 @@
+---
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+import { programSlugs } from "@/lib/programs";
+import { changePrograms } from "@/lib/releases";
+
+interface Props {
+	locale: Locale;
+	topic: string;
+}
+
+const { locale, topic } = Astro.props;
+const t = getDictionary(locale);
+const fill = (text: string) => text.replace("{program}", topic);
+const links = [
+	...((programSlugs as readonly string[]).includes(topic)
+		? [{ path: `/projects/${topic}`, label: `${t.blog.relatedProject} ${topic}` }]
+		: []),
+	...((changePrograms as readonly string[]).includes(topic)
+		? [{ path: `/changes/${topic}`, label: fill(t.blog.allChanges) }]
+		: []),
+];
+---
+
+<div class="rise anim-at-80 mt-4 max-w-[68ch]">
+	<h1 class="text-balance text-2xl font-semibold text-foreground sm:text-3xl">{fill(t.blog.topicTitle)}</h1>
+	<p class="mt-2 text-pretty text-muted-foreground">{fill(t.blog.topicLead)}</p>
+	{
+		links.length > 0 && (
+			<ul class="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+				{links.map((link) => (
+					<li>
+						<a
+							href={localizePath(link.path, locale)}
+							class="inline-flex min-h-6 cursor-pointer select-none items-center text-accent underline underline-offset-4 transition-colors hover:no-underline active:bg-accent-soft pointer-coarse:min-h-11"
+						>
+							{link.label}
+						</a>
+					</li>
+				))}
+			</ul>
+		)
+	}
+</div>

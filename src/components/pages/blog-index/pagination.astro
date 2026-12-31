@@ -1,0 +1,97 @@
+---
+import ChevronDown from "@/components/icons/chevron-down/index.astro";
+import { listPath, pageWindow } from "@/lib/blog-pages";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+	page: number;
+	pages: number;
+	topic?: string;
+}
+
+const { locale, page, pages, topic } = Astro.props;
+const t = getDictionary(locale);
+const href = (n: number) => localizePath(listPath(n, topic), locale);
+
+// A narrow row keeps the first, the present and the last page, so it never holds
+// more than five targets. Each run of the other numbers shows as one ellipsis.
+const items = pageWindow(page, pages);
+const kept = (n: number | "gap") => pages <= 3 || n === 1 || n === page || n === pages;
+const slots = items.map((n, index) => {
+	if (n === "gap" || kept(n)) return { n, narrow: "shown" };
+	const gapBeside = items[index - 1] === "gap" || items[index + 1] === "gap";
+	return { n, narrow: !gapBeside && kept(items[index - 1]) ? "dots" : "hidden" };
+});
+
+const box =
+	"min-h-8 min-w-8 select-none items-center justify-center border pointer-coarse:min-h-11 pointer-coarse:min-w-11";
+const link = `${box} inline-flex cursor-pointer border-transparent text-foreground transition-colors hover:bg-accent-soft active:bg-accent active:text-accent-foreground`;
+const step = `${link} gap-1 sm:px-2`;
+// The ellipsis is not a target: it alone gives up width when the row is short.
+const dots =
+	"flex h-8 w-8 max-w-full select-none items-center justify-center text-muted-foreground pointer-coarse:h-11 pointer-coarse:w-11";
+---
+
+{
+	pages > 1 && (
+		<nav aria-label={t.blog.pagination} class="mt-6 max-w-3xl">
+			<ul class="flex items-center justify-center gap-1">
+				{page > 1 && (
+					<li class="shrink-0">
+						<a href={href(page - 1)} class={step}>
+							<ChevronDown class="size-4 shrink-0 rotate-90" />
+							<span class="sr-only sm:not-sr-only">{t.blog.previousPage}</span>
+						</a>
+					</li>
+				)}
+				{slots.map(({ n, narrow }) => (
+					<li
+						class:list={{
+							"shrink-0": n !== "gap" && narrow === "shown",
+							"min-w-0": n === "gap",
+							"min-w-0 sm:shrink-0": narrow === "dots",
+							"hidden shrink-0 sm:block": narrow === "hidden",
+						}}
+					>
+						{n === page ? (
+							<span aria-current="page" class={`${box} inline-flex border-accent text-accent`}>
+								<span class="sr-only">{t.blog.page} </span>
+								{n}
+							</span>
+						) : (
+							n !== "gap" && (
+								<a href={href(n)} class:list={[link, narrow === "dots" && "max-sm:hidden"]}>
+									<span class="sr-only">{t.blog.page} </span>
+									{n}
+								</a>
+							)
+						)}
+						{(n === "gap" || narrow === "dots") && (
+							<span class:list={[dots, narrow === "dots" && "sm:hidden"]}>
+								<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="size-4 shrink-0">
+									<circle cx="3" cy="8" r="1.25" />
+									<circle cx="8" cy="8" r="1.25" />
+									<circle cx="13" cy="8" r="1.25" />
+								</svg>
+								<span class="sr-only">{t.blog.morePages}</span>
+							</span>
+						)}
+					</li>
+				))}
+				{page < pages && (
+					<li class="shrink-0">
+						<a href={href(page + 1)} class={step}>
+							<span class="sr-only sm:not-sr-only">{t.blog.nextPage}</span>
+							<ChevronDown class="size-4 shrink-0 -rotate-90" />
+						</a>
+					</li>
+				)}
+			</ul>
+			<p class="mt-2 text-center text-muted-foreground">
+				{t.blog.pageOf.replace("{page}", String(page)).replace("{pages}", String(pages))}
+			</p>
+		</nav>
+	)
+}

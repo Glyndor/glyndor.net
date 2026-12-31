@@ -5,10 +5,10 @@ import { getDictionary, localizePath } from "@/lib/i18n";
 
 interface Props {
 	locale: Locale;
-	guides: Awaited<ReturnType<typeof getPagePosts>>;
+	articles: Awaited<ReturnType<typeof getPagePosts>>;
 }
 
-const { locale, guides } = Astro.props;
+const { locale, articles } = Astro.props;
 const t = getDictionary(locale);
 const dateFormatter = new Intl.DateTimeFormat(locale, {
 	year: "numeric",
@@ -18,24 +18,25 @@ const dateFormatter = new Intl.DateTimeFormat(locale, {
 });
 ---
 
-<section aria-labelledby="guides-title" class="mt-8">
-	<h2 id="guides-title" class="text-lg font-semibold text-foreground">{t.blog.guides}</h2>
+<section aria-labelledby="articles-title" class="mt-8">
+	<h2 id="articles-title" class="text-lg font-semibold text-foreground">{t.blog.articles}</h2>
+	{articles.length === 0 && <p class="mt-3 text-muted-foreground">{t.blog.empty}</p>}
 	<div class="mt-3 max-w-3xl divide-y divide-border-strong border-y border-border-strong">
 		{
-			guides.map((guide) => (
+			articles.map((article) => (
 				<a
-					href={localizePath(`/blog/${guide.slug}`, locale)}
+					href={localizePath(`/blog/${article.slug}`, locale)}
 					class="guide-row group grid cursor-pointer gap-x-4 gap-y-1 px-2 py-4 transition-colors hover:bg-accent-soft active:bg-accent-soft"
 				>
-					<time
-						datetime={guide.data.date.toISOString().slice(0, 10)}
-						class="text-xs uppercase tracking-wider text-muted-foreground"
-					>
-						{dateFormatter.format(guide.data.date)}
-					</time>
+					<span class="flex min-w-0 flex-wrap content-start items-baseline gap-x-2 text-xs uppercase tracking-wider text-muted-foreground">
+						<time datetime={article.data.date.toISOString().slice(0, 10)}>
+							{dateFormatter.format(article.data.date)}
+						</time>
+						<span>{article.data.kind === "guide" ? t.blog.kindGuide : t.blog.kindRelease}</span>
+					</span>
 					<span class="min-w-0">
-						<span class="font-semibold text-foreground group-hover:text-accent">{guide.data.title}</span>
-						<span class="mt-0.5 block text-muted-foreground">{guide.data.description}</span>
+						<span class="font-semibold text-foreground group-hover:text-accent">{article.data.title}</span>
+						<span class="mt-0.5 block text-muted-foreground">{article.data.description}</span>
 					</span>
 				</a>
 			))

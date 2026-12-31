@@ -6,9 +6,10 @@ import { cn } from "@/lib/utils";
 
 interface Props {
 	locale: Locale;
+	alternatePaths?: Record<Locale, string>;
 }
 
-const { locale } = Astro.props;
+const { locale, alternatePaths } = Astro.props;
 const basePath = stripLocale(Astro.url.pathname);
 ---
 
@@ -40,7 +41,7 @@ const basePath = stripLocale(Astro.url.pathname);
 				const active = target === locale;
 				return (
 					<a
-						href={localizePath(basePath, target)}
+						href={alternatePaths?.[target] ?? localizePath(basePath, target)}
 						hreflang={target}
 						aria-current={active ? "true" : undefined}
 						class={cn(
