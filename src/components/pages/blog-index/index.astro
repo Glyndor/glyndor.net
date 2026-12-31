@@ -67,7 +67,7 @@ const command = `ls -l ~/blog${topic ? `/topic/${topic}` : ""}`;
 		topic ? (
 			<TopicHeader locale={locale} topic={topic} />
 		) : (
-			<p class="rise anim-at-80 mt-2 max-w-[68ch] pl-4 text-muted-foreground"># {t.blog.subtitle}</p>
+			<p class="rise anim-at-80 mt-2 pl-4 text-muted-foreground"># {t.blog.subtitle}</p>
 		)
 	}
 

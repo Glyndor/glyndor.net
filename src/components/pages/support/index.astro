@@ -21,12 +21,13 @@ const prompt = "guest@glyndor:~$";
 	<h1 class="rise anim-at-60 mt-4 text-3xl font-semibold sm:text-4xl">
 		{s.title}
 	</h1>
-	<p class="rise anim-at-120 mt-4 max-w-3xl text-muted-foreground">
+	<p class="rise anim-at-120 mt-4 text-muted-foreground">
 		{s.intro}
 	</p>
 
+	<div class="mt-10 grid grid-cols-1 gap-10 xl:grid-cols-2 xl:gap-x-12">
 	<!-- what it funds -->
-	<div class="rise anim-at-180 mt-10">
+	<div class="rise anim-at-180 min-w-0">
 		<p>
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">cat ./why.txt</span>
@@ -43,7 +44,7 @@ const prompt = "guest@glyndor:~$";
 	</div>
 
 	<!-- channels -->
-	<div class="rise anim-at-240 mt-10">
+	<div class="rise anim-at-240 min-w-0">
 		<p>
 			<span class="text-accent">{prompt}</span>
 			<span class="ml-2 text-foreground">ls ~/support</span>
@@ -64,6 +65,8 @@ const prompt = "guest@glyndor:~$";
 				[open ↗]
 			</span>
 		</a>
+	</div>
+
 	</div>
 
 	<!-- cta -->

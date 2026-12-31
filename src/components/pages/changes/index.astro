@@ -41,7 +41,7 @@ const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
 		<span class="ml-2 text-foreground">cat ./changes/{program}.md</span>
 	</p>
 
-	<div class="mt-4 max-w-[68ch]">
+	<div class="mt-4">
 		<h1 class="text-balance text-3xl font-semibold text-foreground sm:text-4xl">{title}</h1>
 		<p class="mt-4 text-pretty text-muted-foreground">{t.changes.lead.replace("{program}", program)}</p>
 		<p class="mt-2">

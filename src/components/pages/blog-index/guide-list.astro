@@ -21,20 +21,20 @@ const dateFormatter = new Intl.DateTimeFormat(locale, {
 <section aria-labelledby="articles-title" class="mt-8">
 	<h2 id="articles-title" class="text-lg font-semibold text-foreground">{t.blog.articles}</h2>
 	{articles.length === 0 && <p class="mt-3 text-muted-foreground">{t.blog.empty}</p>}
-	<div class="mt-3 max-w-3xl divide-y divide-border-strong border-y border-border-strong">
+	<div class="mt-3 divide-y divide-border-strong border-y border-border-strong">
 		{
 			articles.map((article) => (
 				<a
 					href={localizePath(`/blog/${article.slug}`, locale)}
 					class="guide-row group grid cursor-pointer gap-x-4 gap-y-1 px-2 py-4 transition-colors hover:bg-accent-soft active:bg-accent-soft"
 				>
-					<span class="flex min-w-0 flex-wrap content-start items-baseline gap-x-2 text-xs uppercase tracking-wider text-muted-foreground">
+					<span class="guide-meta flex min-w-0 flex-wrap content-start items-baseline gap-x-2 text-xs uppercase tracking-wider text-muted-foreground">
 						<time datetime={article.data.date.toISOString().slice(0, 10)}>
 							{dateFormatter.format(article.data.date)}
 						</time>
-						<span>{article.data.kind === "guide" ? t.blog.kindGuide : t.blog.kindRelease}</span>
+						<span class="guide-kind">{article.data.kind === "guide" ? t.blog.kindGuide : t.blog.kindRelease}</span>
 					</span>
-					<span class="min-w-0">
+					<span class="guide-text min-w-0">
 						<span class="font-semibold text-foreground group-hover:text-accent">{article.data.title}</span>
 						<span class="mt-0.5 block text-muted-foreground">{article.data.description}</span>
 					</span>
