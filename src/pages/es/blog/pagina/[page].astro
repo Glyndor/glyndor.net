@@ -1,0 +1,15 @@
+---
+import BlogRoute from "@/components/pages/blog-index/route.astro";
+import { getPagePosts } from "@/lib/blog";
+import { listPages } from "@/lib/blog-pages";
+
+export async function getStaticPaths() {
+	// Inline the locale literal: Astro builds getStaticPaths in its own chunk.
+	const lists = listPages(await getPagePosts("es"));
+	return lists
+		.filter((list) => !list.topic && list.page > 1)
+		.map((list) => ({ params: { page: String(list.page) } }));
+}
+---
+
+<BlogRoute locale="es" page={Number(Astro.params.page)} />

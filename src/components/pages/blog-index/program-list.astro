@@ -1,5 +1,5 @@
 ---
-import type { getPagePosts, Release } from "@/lib/blog";
+import type { Release } from "@/lib/blog";
 import type { Locale } from "@/lib/i18n";
 import { getDictionary, localizePath } from "@/lib/i18n";
 import type { ChangeProgram } from "@/lib/releases";
@@ -9,7 +9,6 @@ interface Props {
 	programs: {
 		program: ChangeProgram;
 		latest: Release | undefined;
-		posts: Awaited<ReturnType<typeof getPagePosts>>;
 	}[];
 }
 
@@ -27,10 +26,10 @@ const linkClass =
 
 <section aria-labelledby="changes-title" class="mt-8">
 	<h2 id="changes-title" class="text-lg font-semibold text-foreground">{t.blog.changesByProgram}</h2>
-	<ul class="mt-3 max-w-3xl divide-y divide-border-strong border-y border-border-strong">
+	<ul class="card-grid mt-3 gap-x-8 border-t border-border-strong">
 		{
-			programs.map(({ program, latest, posts }) => (
-				<li class="px-2 py-4">
+			programs.map(({ program, latest }) => (
+				<li class="border-b border-border-strong px-2 py-4">
 					<h3 class="font-semibold">
 						<a href={localizePath(`/changes/${program}`, locale)} class={`${linkClass} text-accent`}>
 							{t.changes.title.replace("{program}", program)}
@@ -43,18 +42,6 @@ const linkClass =
 								{dateFormatter.format(new Date(`${latest.date}T00:00:00Z`))}
 							</time>
 						</p>
-					)}
-					{posts.length > 0 && (
-						<ul class="mt-2 space-y-1">
-							{posts.map((post) => (
-								<li>
-									<a href={localizePath(`/blog/${post.slug}`, locale)} class={`${linkClass} text-foreground`}>
-										{post.data.title}
-									</a>
-									<span class="block text-muted-foreground">{post.data.description}</span>
-								</li>
-							))}
-						</ul>
 					)}
 				</li>
 			))

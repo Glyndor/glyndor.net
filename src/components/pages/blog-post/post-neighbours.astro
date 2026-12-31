@@ -1,0 +1,39 @@
+---
+import { getPagePosts } from "@/lib/blog";
+import { neighbours } from "@/lib/blog-pages";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+
+interface Props {
+	locale: Locale;
+	slug: string;
+}
+
+const { locale, slug } = Astro.props;
+const t = getDictionary(locale);
+const { older, newer } = neighbours(await getPagePosts(locale), slug);
+const links = [
+	...(older ? [{ label: t.blog.olderArticle, post: older }] : []),
+	...(newer ? [{ label: t.blog.newerArticle, post: newer }] : []),
+];
+---
+
+{
+	links.length > 0 && (
+		<nav aria-label={t.blog.neighbours} class="mt-6">
+			<ul class="space-y-3">
+				{links.map(({ label, post }) => (
+					<li>
+						<span class="block text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
+						<a
+							href={localizePath(`/blog/${post.slug}`, locale)}
+							class="inline-block min-h-6 cursor-pointer text-accent underline underline-offset-4 transition-colors hover:no-underline active:bg-accent-soft pointer-coarse:min-h-11"
+						>
+							{post.data.title}
+						</a>
+					</li>
+				))}
+			</ul>
+		</nav>
+	)
+}

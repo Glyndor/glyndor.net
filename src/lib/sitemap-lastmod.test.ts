@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
-import { blogLastmods, parseFrontmatter, postLastmods } from "@/lib/sitemap-lastmod";
+import { blogSources, parseFrontmatter, postLastmods } from "@/lib/sitemap-lastmod";
 
 const en = `---
 urlSlug: podup-3-0-0
@@ -95,7 +95,7 @@ describe("blogLastmods on the real posts", () => {
 	const files = readdirSync(dir).filter((name) => name.endsWith(".md"));
 
 	test("maps every post file to a page with a valid date", () => {
-		const lastmods = blogLastmods(dir);
+		const lastmods = postLastmods(blogSources(dir));
 		expect(lastmods.size).toBe(files.length);
 		for (const date of lastmods.values()) {
 			expect(Number.isNaN(date.getTime())).toBe(false);

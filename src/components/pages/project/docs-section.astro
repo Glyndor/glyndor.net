@@ -56,7 +56,7 @@ const { data, prompt, t, charts } = Astro.props;
 					<FeatureList features={data.features} />
 				</div>
 				<div id="section-panel-1" role="tabpanel" aria-labelledby="section-tab-1" hidden>
-					<p class="max-w-3xl text-muted-foreground">{data.benchmarks.highlight}</p>
+					<p class="text-muted-foreground">{data.benchmarks.highlight}</p>
 					<a
 						href={data.benchmarks.url}
 						target="_blank" rel="noopener"

@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { type Locale, localizePath } from "./i18n";
+import { type Articles, listEquivalents, listPages, listPath } from "./blog-pages";
+import { type Locale, locales, localizePath } from "./i18n";
+import { hasOwnPage, type PostKind } from "./releases";
 import { normalizePath } from "./url";
 
 // Read by astro.config.ts, which cannot use the "@/" alias: relative imports only.
@@ -57,9 +59,50 @@ export function postLastmods(sources: readonly PostSource[]): Map<string, Date> 
 	return lastmods;
 }
 
-export function blogLastmods(dir: URL): Map<string, Date> {
-	const sources = readdirSync(dir)
+function articlesOf(sources: readonly PostSource[]): Articles {
+	const posts = sources.map(({ name, text }) => ({ name, fields: parseFrontmatter(text) }));
+	const inLocale = (locale: Locale) =>
+		posts
+			.filter(({ fields }) => fields.locale === locale)
+			.filter(({ fields }) =>
+				hasOwnPage({
+					kind: fields.kind as PostKind["kind"],
+					ownPage: fields.ownPage === "true",
+				}),
+			)
+			.map(({ name, fields }) => ({
+				slug: fields.urlSlug,
+				data: { date: dateOf(name, fields.date), project: fields.project },
+			}));
+	return { en: inLocale("en"), es: inLocale("es") };
+}
+
+export interface ListEntry {
+	// The address of the same page in each language that has it.
+	alternates: Partial<Record<Locale, string>>;
+	// The date of the newest article it lists; page 1 of the blog has none.
+	lastmod?: Date;
+}
+
+// The list pages of the blog, keyed by their localized path.
+export function blogListEntries(sources: readonly PostSource[]): Map<string, ListEntry> {
+	const articles = articlesOf(sources);
+	const entries = new Map<string, ListEntry>();
+	for (const locale of locales) {
+		for (const { page, topic, items } of listPages(articles[locale])) {
+			const path = localizePath(listPath(page, topic), locale);
+			const dated = page > 1 || topic !== undefined;
+			entries.set(path, {
+				alternates: listEquivalents(articles, page, topic),
+				...(dated ? { lastmod: items[0].data.date } : {}),
+			});
+		}
+	}
+	return entries;
+}
+
+export function blogSources(dir: URL): PostSource[] {
+	return readdirSync(dir)
 		.filter((name) => name.endsWith(".md"))
 		.map((name) => ({ name, text: readFileSync(new URL(name, dir), "utf8") }));
-	return postLastmods(sources);
 }

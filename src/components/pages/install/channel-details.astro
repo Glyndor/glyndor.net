@@ -23,13 +23,13 @@ const labels = t.install.labels;
 		<span>{labels.details}<span class="sr-only">: {channel.label}</span></span>
 	</summary>
 	<div class="min-w-0 pb-2 pt-3">
-		{text.notes && <p class="mb-4 max-w-prose text-pretty text-muted-foreground">{text.notes}</p>}
-		<div class="grid max-w-3xl gap-y-6">
+		{text.notes && <p class="mb-4 text-pretty text-muted-foreground">{text.notes}</p>}
+		<div class="grid gap-x-12 gap-y-6 xl:grid-cols-2">
 			<div class="min-w-0">
 				<h3 class="font-semibold text-foreground">{labels.packages}</h3>
-				<p class="mt-2 max-w-prose text-pretty text-muted-foreground">{text.packages}</p>
+				<p class="mt-2 text-pretty text-muted-foreground">{text.packages}</p>
 				<h3 class="mt-6 font-semibold text-foreground">{labels.updates}</h3>
-				<p class="mt-2 max-w-prose text-pretty text-muted-foreground">{text.updates}</p>
+				<p class="mt-2 text-pretty text-muted-foreground">{text.updates}</p>
 				<p class="mt-6 wrap-anywhere text-muted-foreground">
 					{labels.repository}:{" "}
 					<a href={channel.repository} class="text-foreground underline underline-offset-4 hover:text-accent active:bg-accent-soft">
@@ -39,7 +39,7 @@ const labels = t.install.labels;
 			</div>
 			<div class="min-w-0">
 				<h3 class="font-semibold text-foreground">{labels.check}</h3>
-				<p class="mt-2 max-w-prose text-pretty text-muted-foreground">{text.check}</p>
+				<p class="mt-2 text-pretty text-muted-foreground">{text.check}</p>
 				{
 					channel.fingerprint && (
 						<p class="mt-2 text-muted-foreground">

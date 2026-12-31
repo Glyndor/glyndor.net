@@ -9,9 +9,10 @@ import { Image } from "astro:assets";
 
 interface Props {
 	locale: Locale;
+	alternatePaths?: Record<Locale, string>;
 }
 
-const { locale } = Astro.props;
+const { locale, alternatePaths } = Astro.props;
 const t = getDictionary(locale);
 const current = stripLocale(Astro.url.pathname);
 
@@ -84,7 +85,7 @@ function isActive(path: string): boolean {
 			>
 				<GithubIcon class="size-5" />
 			</a>
-			<LanguageSwitcher locale={locale} />
+			<LanguageSwitcher locale={locale} alternatePaths={alternatePaths} />
 		</div>
 	</div>
 </header>

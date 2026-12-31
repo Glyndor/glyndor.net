@@ -20,19 +20,27 @@ interface Props {
 	// The error pages: kept out of search results, with no canonical URL or
 	// language alternates.
 	noindex?: boolean;
+	// The address of the page in each language, for a page whose equivalent is
+	// not the same path (a list page the other language does not have).
+	alternatePaths?: Record<Locale, string>;
+	// The same page in each language that has it, for hreflang. Given for a list
+	// page, which the other language may not have; otherwise every language does.
+	hreflangPaths?: Partial<Record<Locale, string>>;
 }
 
-const { locale, title, description, ogImage: ogImageOverride, noindex = false } = Astro.props;
+const { locale, title, description, ogImage: ogImageOverride, noindex = false, alternatePaths, hreflangPaths } = Astro.props;
 const t = getDictionary(locale);
 const canonical = canonicalUrl(Astro.url.pathname, Astro.site);
 
 // hreflang alternates for SEO: one per locale + x-default.
 const basePath = stripLocale(Astro.url.pathname);
-const alternates = locales.map((l) => ({
-	hreflang: l,
-	href: new URL(localizePath(basePath, l), Astro.site).href,
-}));
-const defaultHref = new URL(localizePath(basePath, defaultLocale), Astro.site).href;
+const pathIn = (l: Locale) => (hreflangPaths ? hreflangPaths[l] : localizePath(basePath, l));
+const alternates = locales.flatMap((l) => {
+	const path = pathIn(l);
+	return path ? [{ hreflang: l, href: new URL(path, Astro.site).href }] : [];
+});
+// A page the default language does not have is its own x-default.
+const defaultHref = new URL(pathIn(defaultLocale) ?? localizePath(basePath, locale), Astro.site).href;
 
 // The blog feed of the page's own language (/rss.xml or /es/rss.xml).
 const feedHref = new URL(localizePath("/rss.xml", locale), Astro.site).href;
@@ -114,7 +122,7 @@ const ogImage = new URL(og.src, Astro.site).href;
 		<!-- Atmosphere: CRT glass, no boxes -->
 		<div aria-hidden="true" class="vignette pointer-events-none fixed inset-0 -z-10"></div>
 
-		<SiteHeader locale={locale} />
+		<SiteHeader locale={locale} alternatePaths={alternatePaths} />
 		<main id="content" tabindex="-1" class="relative flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
 			<slot />
 			<SiteFooterNav locale={locale} />

@@ -1,0 +1,45 @@
+---
+// The document of one page of the blog list: its head and its body.
+import Base from "@/layouts/base/index.astro";
+import { getPagePosts } from "@/lib/blog";
+import { listAlternates, listEquivalents, listPages, topicsWithPage } from "@/lib/blog-pages";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary } from "@/lib/i18n";
+import BlogIndex from "./index.astro";
+
+interface Props {
+	locale: Locale;
+	page?: number;
+	topic?: string;
+}
+
+const { locale, page = 1, topic } = Astro.props;
+const t = getDictionary(locale);
+const articles = { en: await getPagePosts("en"), es: await getPagePosts("es") };
+const list = listPages(articles[locale]).find((one) => one.page === page && one.topic === topic);
+if (!list) throw new Error(`no blog page ${page} of ${topic ?? "all topics"} in ${locale}`);
+
+const fill = (text: string) =>
+	text
+		.replace("{program}", topic ?? "")
+		.replace("{page}", String(page))
+		.replace("{pages}", String(list.pages));
+const name = topic ? fill(t.blog.topicTitle) : t.blog.title;
+const title = `${page === 1 ? name : fill(t.blog.pageTitle.replace("{title}", name))} | ${t.site.name}`;
+const description =
+	page === 1
+		? topic
+			? fill(t.blog.topicDescription)
+			: t.blog.subtitle
+		: fill(topic ? t.blog.topicPageDescription : t.blog.pageDescription);
+---
+
+<Base
+	locale={locale}
+	title={title}
+	description={description}
+	alternatePaths={listAlternates(articles, page, topic)}
+	hreflangPaths={listEquivalents(articles, page, topic)}
+>
+	<BlogIndex locale={locale} list={list} topics={topicsWithPage(articles[locale])} title={name} />
+</Base>
