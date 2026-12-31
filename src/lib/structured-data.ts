@@ -104,3 +104,38 @@ export function postBreadcrumbLd(locale: Locale, title: string, postUrl: string,
 		{ name: title, url: postUrl },
 	]);
 }
+
+// One page of the blog list, with the articles it shows.
+export function collectionPageLd(
+	locale: Locale,
+	name: string,
+	url: string,
+	articles: readonly Crumb[],
+) {
+	return {
+		"@context": schema,
+		"@type": "CollectionPage",
+		name,
+		url,
+		inLanguage: locale,
+		mainEntity: {
+			"@type": "ItemList",
+			itemListElement: articles.map((article, index) => ({
+				"@type": "ListItem",
+				position: index + 1,
+				name: article.name,
+				url: article.url,
+			})),
+		},
+	};
+}
+
+// "Glyndor > Blog", then the topic and the page number where the page has them.
+export function listBreadcrumbLd(locale: Locale, steps: readonly Crumb[], site: Site) {
+	const t = getDictionary(locale);
+	return breadcrumbLd([
+		homeCrumb(locale, site),
+		{ name: t.nav.blog, url: canonicalUrl(localizePath("/blog", locale), site) },
+		...steps,
+	]);
+}

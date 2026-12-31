@@ -740,7 +740,7 @@
 @media (min-width: 64rem) {
 	.post-grid {
 		display: grid;
-		grid-template-columns: minmax(0, 68ch) 14rem;
+		grid-template-columns: minmax(0, 1fr) 14rem;
 		column-gap: 3rem;
 	}
 
@@ -754,8 +754,55 @@
 
 @media (min-width: 40rem) {
 	.guide-row {
-		grid-template-columns: 7rem minmax(0, 68ch);
+		grid-template-columns: 7rem minmax(0, 1fr);
 	}
+}
+
+/* On a wide screen a row of the blog list spreads across it: date, title, summary, kind. */
+@media (min-width: 80rem) {
+	.guide-row {
+		grid-template-columns: 8rem minmax(0, 1fr) 6rem;
+		align-items: baseline;
+	}
+
+	.guide-meta {
+		display: contents;
+	}
+
+	.guide-kind {
+		grid-column: 3;
+		grid-row: 1;
+		text-align: right;
+	}
+
+	.guide-text {
+		display: grid;
+		grid-column: 2;
+		grid-row: 1;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		align-items: baseline;
+		column-gap: 2rem;
+	}
+}
+
+/* Cards take as many columns as fit, and share the whole width. */
+.card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--card-min, 20rem)), 1fr));
+}
+
+.feature-grid {
+	--card-min: 26rem;
+}
+
+/* Running text of an article keeps a readable line; code, tables and images do not. */
+.post-content.prose > :is(p, ul, ol, blockquote, .callout),
+.prose-lead {
+	max-width: 68ch;
+}
+
+.post-content.prose table {
+	width: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

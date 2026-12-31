@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 import pages
+from list_pages import counterpart
 from pages import SITE, internal_path, resolve
 
 LANGUAGES = {"en", "es", "x-default"}
@@ -135,13 +136,16 @@ def check_page(page, by_url):
         errors.append(f"{name}: og:url is not the canonical URL")
     errors += repeated_hreflang(page)
     other = alternates(page)
-    if set(other) != LANGUAGES:
+    own = "es" if page.url == "/es" or page.url.startswith("/es/") else "en"
+    # A list page that the other language did not build names no alternate for it.
+    missing = counterpart(page.url, "en" if own == "es" else "es")
+    expected = {own, "x-default"} if missing and missing not in by_url else LANGUAGES
+    if set(other) != expected:
         errors.append(f"{name}: hreflang set is {sorted(other)}")
         return errors + check_data(page, canonical)
-    own = "es" if page.url == "/es" or page.url.startswith("/es/") else "en"
     if other[own] != canonical:
         errors.append(f"{name}: hreflang {own} does not point at this page")
-    if other["x-default"] != other["en"]:
+    if other["x-default"] != other.get("en", other[own]):
         errors.append(f"{name}: x-default is not the English page")
     for language, href in other.items():
         target = by_url.get(internal_path(href, page.url))

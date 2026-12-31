@@ -56,6 +56,12 @@ export const guideSlugs: Record<string, Partial<Record<Locale, string>>> = {
 	"protect-next-app-with-podup": { es: "proteger-app-next-con-podup" },
 };
 
+// The list pages of the blog: /blog/page/{n} and /blog/topic/{program}.
+const blogSections: Record<string, Partial<Record<Locale, string>>> = {
+	page: { es: "pagina" },
+	topic: { es: "tema" },
+};
+
 function translateSegment(segment: string, locale: Locale, table = routeSlugs): string {
 	return table[segment]?.[locale] ?? segment;
 }
@@ -75,7 +81,8 @@ export function stripLocale(pathname: string): string {
 	if (first && isLocale(first)) {
 		const segments = second ? [canonicalSegment(second, first), ...rest] : [];
 		if (segments[0] === "blog" && segments[1]) {
-			segments[1] = canonicalSegment(segments[1], first, guideSlugs);
+			const table = segments[2] ? blogSections : guideSlugs;
+			segments[1] = canonicalSegment(segments[1], first, table);
 		}
 		return `/${segments.join("/")}`;
 	}
@@ -88,7 +95,8 @@ export function localizePath(path: string, locale: Locale): string {
 	const [, first, ...rest] = clean.split("/");
 	const segments = first ? [translateSegment(first, locale), ...rest] : [];
 	if (first === "blog" && segments[1]) {
-		segments[1] = translateSegment(segments[1], locale, guideSlugs);
+		const table = segments[2] ? blogSections : guideSlugs;
+		segments[1] = translateSegment(segments[1], locale, table);
 	}
 	const translated = `/${segments.join("/")}`.replace(/\/$/, "") || "/";
 	if (locale === defaultLocale) {

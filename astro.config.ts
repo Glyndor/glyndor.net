@@ -3,14 +3,16 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { beaconEndpoint, beaconUrl } from "./src/lib/analytics";
 import { defaultLocale, locales, localizePath, stripLocale } from "./src/lib/i18n";
-import { blogLastmods } from "./src/lib/sitemap-lastmod";
+import { blogListEntries, blogSources, postLastmods } from "./src/lib/sitemap-lastmod";
 import { normalizePath } from "./src/lib/url";
 
 const site = "https://glyndor.net";
 
 // https://astro.build/config
-// The date of every blog post, read once from its file.
-const blogLastmod = blogLastmods(new URL("./src/content/blog/", import.meta.url));
+// The date of every blog post and the pages of the blog list, read once from the files.
+const posts = blogSources(new URL("./src/content/blog/", import.meta.url));
+const blogLastmod = postLastmods(posts);
+const blogLists = blogListEntries(posts);
 
 export default defineConfig({
 	site,
@@ -69,16 +71,22 @@ export default defineConfig({
 			serialize(item) {
 				const url = new URL(item.url);
 				const canonicalPath = stripLocale(url.pathname);
-				const links: { lang: string; url: string }[] = locales.map((locale) => ({
-					lang: locale,
-					url: new URL(localizePath(canonicalPath, locale), site).href,
-				}));
+				const path = normalizePath(url.pathname);
+				// A list page of the blog may have no page of the same number in the other language.
+				const list = blogLists.get(path);
+				const pathIn = (locale: (typeof locales)[number]) =>
+					list ? list.alternates[locale] : localizePath(canonicalPath, locale);
+				const links: { lang: string; url: string }[] = locales.flatMap((locale) => {
+					const alternate = pathIn(locale);
+					return alternate ? [{ lang: locale, url: new URL(alternate, site).href }] : [];
+				});
+				// A page the default language does not have is its own x-default.
 				links.push({
 					lang: "x-default",
-					url: new URL(localizePath(canonicalPath, defaultLocale), site).href,
+					url: new URL(pathIn(defaultLocale) ?? path, site).href,
 				});
-				// A lastmod only for a blog post, from its own date; no other page gets one.
-				const lastmod = blogLastmod.get(normalizePath(url.pathname));
+				// A lastmod only for a blog post or a later list page, from the articles; no other page gets one.
+				const lastmod = blogLastmod.get(path) ?? list?.lastmod;
 				return { ...item, links, ...(lastmod ? { lastmod: lastmod.toISOString() } : {}) };
 			},
 		}),

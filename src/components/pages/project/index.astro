@@ -127,7 +127,7 @@ const structuredData = programSlug
 	</div>
 
 	<!-- summary -->
-	<p class="mt-8 max-w-2xl text-pretty leading-relaxed">
+	<p class="mt-8 text-pretty leading-relaxed">
 		{data.summary}
 	</p>
 
@@ -150,7 +150,7 @@ const structuredData = programSlug
 		data.goodToKnow && (
 			<div role="note" class="mt-6 border-l-2 border-signal-amber bg-card/50 px-3 py-2">
 				<p class="text-xs font-semibold uppercase tracking-wider text-signal-amber">{data.goodToKnow.label}</p>
-				<p class="mt-2 max-w-2xl text-pretty text-muted-foreground">{data.goodToKnow.text}</p>
+				<p class="mt-2 text-pretty text-muted-foreground">{data.goodToKnow.text}</p>
 			</div>
 		)
 	}

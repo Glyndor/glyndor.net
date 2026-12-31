@@ -1,0 +1,46 @@
+---
+import { listPath } from "@/lib/blog-pages";
+import type { Locale } from "@/lib/i18n";
+import { getDictionary, localizePath } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+interface Props {
+	locale: Locale;
+	topics: string[];
+	current?: string;
+	page: number;
+}
+
+const { locale, topics, current, page } = Astro.props;
+const t = getDictionary(locale);
+const entries = [
+	{ topic: undefined, label: t.blog.allTopics },
+	...topics.map((topic) => ({ topic, label: topic })),
+];
+---
+
+{
+	topics.length > 0 && (
+		<nav aria-label={t.blog.topics} class="mt-6">
+			<ul class="flex flex-wrap items-center gap-x-4 gap-y-2">
+				{entries.map(({ topic, label }) => {
+					const active = topic === current;
+					return (
+						<li>
+							<a
+								href={localizePath(listPath(1, topic), locale)}
+								aria-current={active ? (page === 1 ? "page" : "true") : undefined}
+								class={cn(
+									"inline-flex min-h-6 min-w-6 cursor-pointer select-none items-center justify-center underline-offset-4 transition-colors active:bg-accent-soft pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+									active ? "text-accent underline" : "text-muted-foreground hover:text-foreground hover:underline",
+								)}
+							>
+								{label}
+							</a>
+						</li>
+					);
+				})}
+			</ul>
+		</nav>
+	)
+}
