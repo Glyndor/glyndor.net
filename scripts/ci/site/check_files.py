@@ -19,15 +19,21 @@ from site_pages import PAGES
 # script, so its bytes are pinned, and a change needs someone to read the file and put its new digest here.
 PUBLIC_FILES = {
     "apple-icon.png": None,
+    "favicon.ico": None,
     "flags/en.svg": "7f3012f520e4aefcff6acbb8cc7198fee604f3f806fd228f59c94077437bda82",
     "flags/es.svg": "d390a4acd9ed3a2568311c5e45eb58c5a48bbd7bca7849106cf316d1c7d9fee3",
     "_headers": None,
     "_redirects": None,
     "icon-48.png": None,
     "icon.png": None,
+    ".well-known/mta-sts.txt": "1160b5375154620ed8c8504049377a714b3fa4c7aa97a3b5238040981fada00e",
     "logo.webp": None,
     "robots.txt": None,
 }
+# The first four bytes of a file of the list that must be an icon: a renamed PNG is not one.
+ICONS = {"favicon.ico": b"\x00\x00\x01\x00"}
+# The names under .well-known that the deploy reads: the one the build generates and the one of public/.
+WELL_KNOWN = frozenset({".well-known/security.txt", ".well-known/mta-sts.txt"})
 SPECIAL = frozenset({"_astro", ".well-known", "_headers", "_redirects"})
 FOLDERS = frozenset({"_astro", ".well-known"})
 GENERATED = frozenset({
@@ -106,6 +112,8 @@ def check(dist, built, public, site_pages=PAGES):
             errors.append(f"{rel}: is in the list of the site and missing from public/")
         elif not _pinned(rel, source.read_bytes()):
             errors.append(f"{rel}: has other bytes than its pinned sha256; look at it and put its digest in the list")
+        elif rel in ICONS and not source.read_bytes().startswith(ICONS[rel]):
+            errors.append(f"{rel}: is not an icon, its first four bytes are not {ICONS[rel].hex(' ')}")
         elif not target.is_file():
             errors.append(f"{rel}: is a file of public/ and is missing from the build")
         elif target.read_bytes() != source.read_bytes():
@@ -131,7 +139,7 @@ def _name_refused(rel, is_dir):
     if first == "_astro":
         return False
     if first == ".well-known":
-        return rel != ".well-known/security.txt"
+        return rel not in WELL_KNOWN
     return True
 
 

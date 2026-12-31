@@ -14,6 +14,12 @@ NAME = "is not a name the deploy accepts"
 SCRIPT = "is a script or module, which the site ships none of"
 OUTSIDE = "holds a character outside [A-Za-z0-9._/-]"
 PAGE = fixture.page("/", "en", "/", "/es")
+POLICY = Path(fixture.PUBLIC, ".well-known", "mta-sts.txt").read_bytes()
+POLICY_FILE = ".well-known/mta-sts.txt"
+POLICY_NOT_PUBLIC = [
+    f"{POLICY_FILE}: {NOTHING}",
+    f"{POLICY_FILE}: is a file of public/ and differs from it",
+]
 
 
 def check(test, changes):
@@ -126,8 +132,8 @@ CASES = {
     ),
     "a file inside .well-known": ({".well-known/evil.txt": "x"}, [".well-known/evil.txt: " + NAME]),
     "a regular file named .well-known": (
-        {".well-known/security.txt": None, ".well-known": "x"},
-        [".well-known: " + NAME],
+        {".well-known/security.txt": None, ".well-known/mta-sts.txt": None, ".well-known": "x"},
+        [".well-known: " + NAME, ".well-known/mta-sts.txt: is a file of public/ and is missing from the build"],
     ),
     "_headers as a folder": (
         {"_headers": None, "_headers/x": "y"},
@@ -301,6 +307,40 @@ class Files(unittest.TestCase):
             check(self, changes),
             ["_astro/d.Ab12Cd34.css: " + NOTHING, "_astro/img2.Ab12Cd34.webp: " + NOTHING],
         )
+
+    def test_the_favicon_is_required(self):
+        dist = fixture.build(self, {"favicon.ico": None})
+        self.assertEqual(
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
+            ["favicon.ico: is a file of public/ and is missing from the build"],
+        )
+
+    def test_the_policy_is_required(self):
+        dist = fixture.build(self, {POLICY_FILE: None})
+        self.assertEqual(
+            check_files.check(dist, pages.load(dist), fixture.PUBLIC, fixture.SITE_PAGES),
+            [f"{POLICY_FILE}: is a file of public/ and is missing from the build"],
+        )
+
+    def test_a_policy_in_testing_mode_is_refused(self):
+        changes = {POLICY_FILE: POLICY.replace(b"mode: enforce", b"mode: testing")}
+        self.assertEqual(check(self, changes), POLICY_NOT_PUBLIC)
+
+    def test_a_policy_without_the_mx_line_is_refused(self):
+        changes = {POLICY_FILE: POLICY.replace(b"mx: *.mx.cloudflare.net\n", b"")}
+        self.assertEqual(check(self, changes), POLICY_NOT_PUBLIC)
+
+    def test_a_policy_with_another_host_is_refused(self):
+        changes = {POLICY_FILE: POLICY.replace(b"*.mx.cloudflare.net", b"*.mx.example.net")}
+        self.assertEqual(check(self, changes), POLICY_NOT_PUBLIC)
+
+    def test_a_renamed_png_as_the_favicon_is_refused(self):
+        dist = fixture.build(self, {"favicon.ico": ICON})
+        self.assertEqual(
+            check_files.check(dist, pages.load(dist), self.public_with("favicon.ico", ICON), fixture.SITE_PAGES),
+            ["favicon.ico: is not an icon, its first four bytes are not 00 00 01 00"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
