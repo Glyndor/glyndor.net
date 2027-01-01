@@ -2,6 +2,10 @@
 	"podup": [
 		{
 			"date": "2027-01-01",
+			"version": "8.6.1"
+		},
+		{
+			"date": "2027-01-01",
 			"version": "8.6.0",
 			"breaking": true
 		},

@@ -1,6 +1,6 @@
 {
 	"Glyndor/podman": "v6.2.1+r9",
-	"Glyndor/podup": "v8.6.0",
+	"Glyndor/podup": "v8.6.1",
 	"Glyndor/helmly": "dashboard@1.5.0",
 	"Glyndor/helmly-agent": "v2.0.2",
 	"Glyndor/epistle": "v0.19.2",
